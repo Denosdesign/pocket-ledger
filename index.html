@@ -153,6 +153,11 @@ body.dialog-open{overflow:hidden}
 @keyframes up{from{transform:translateY(24px);opacity:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:360px){.fig{font-size:84px}}
+
+.consider-home{margin:0 0 20px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
+.consider-dialog{color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:20px 20px 0 0;width:min(100%,520px);max-width:100%;max-height:92dvh;overflow:auto;margin:auto auto 0;padding:24px 24px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box}
+.consider-dialog::backdrop{background:rgba(0,0,0,.38)}
+.consider-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.consider-heading h3{font-size:21px;margin:0}.consider-dialog h2{margin:8px 0 18px;font-size:32px;font-variant-numeric:tabular-nums}.consider-dialog h4{margin:24px 0 8px;font-size:14px}.consider-primary,.consider-secondary{width:100%;margin-top:12px;min-height:44px}.consider-secondary{border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font:inherit}.consider-impact{padding:12px;border:1px solid var(--line);border-radius:12px;margin:14px 0}.consider-impact .line{display:flex;justify-content:space-between;gap:12px;padding:8px 0}.consider-impact strong{text-align:right}.consider-item{width:100%;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;text-align:left;padding:14px 0;font:inherit}.consider-item small{display:block;color:var(--muted);margin-top:4px}.consider-item strong{overflow-wrap:anywhere}.consider-dialog .note{line-height:1.5}
 </style>
 <style>
 /* Pocket Ledger visual system */
@@ -775,11 +780,13 @@ function adjustmentPayload(a){
   return {kind:'rest_of_month',from:a.from,financial_month_end:a.to,original_monthly_target_at_setup:money(a.originalTarget),initial_month_end_outlook:money(a.initialOutlook),current_month_end_outlook:money(a.outlook),recorded_everyday_month_to_date:money(a.spent),remaining_within_outlook:money(a.left),remaining_calendar_days_including_today:a.daysLeft,remaining_daily_reference:a.dailyRemaining===null?null:money(a.dailyRemaining),revision_count:a.revisions,completed_days_check_in:check?{from:check.from,to:check.to,days:check.days,recorded_amount:money(check.spent),average_recorded_per_calendar_day:money(Math.round(check.spent/check.days)),preceding_equal_period:check.previous===null?null:money(check.previous),difference:check.previous===null?null:money(check.spent-check.previous,{sign:true})}:null,meaning:'User-chosen fixed month-end everyday spending outlook, not a forecast, new funds, or change to the original target. Weekly check-ins never replenish the outlook. All everyday payments in the financial month count, including later corrections; separate plans are excluded. The daily reference is remaining outlook divided over remaining calendar days, not a daily cap. Recorded spending does not establish affordability or actual consumption.'};
 }
 
-function defaults(){return{spendingAdjustments:[],plans:[],dict:{},ai:{requests:0,cost:0,lastError:""},
-  customCategories:[],categoryList:null,builtinCategoryMap:null,octopusCategory:undefined,aiResults:{},settings:{budget:600000,currency:"HK$",ai:false,key:"",model:"",deny:true,preferLocal:true,suggestNew:true,palette:"apricot",theme:"light",cycleStart:1,insightLanguage:"en-GB"},seeded:false}}
+function defaults(){return{considerations:[],spendingAdjustments:[],plans:[],dict:{},ai:{requests:0,cost:0,lastError:""},
+  customCategories:[],categoryList:null,builtinCategoryMap:null,octopusCategory:undefined,aiResults:{},settings:{considerEnabled:false,budget:600000,currency:"HK$",ai:false,key:"",model:"",deny:true,preferLocal:true,suggestNew:true,palette:"apricot",theme:"light",cycleStart:1,insightLanguage:"en-GB"},seeded:false}}
 let S=defaults(),storageOK=true,db=null,dbReady=false,bootError="",saveQueue=Promise.resolve();
 function normaliseState(p={}){
   const d=defaults();S={...d,...p,settings:{...d.settings,...(p.settings||{})},ai:{...d.ai,...(p.ai||{})}};
+  S.settings.considerEnabled=S.settings.considerEnabled===true;
+  S.considerations=validConsiderations(S.considerations)?S.considerations.map(x=>({...x})):[];
   S.plans=validPlans(S.plans)?S.plans.map(p=>({...p})):[];
   S.spendingAdjustments=validAdjustments(S.spendingAdjustments)?S.spendingAdjustments.map(p=>({...p})):[];
   S.settings.currency=safeCurrency(S.settings.currency);
@@ -1226,6 +1233,7 @@ function viewToday(){const t=today(),tot=DATA.todaySpent,m=monthStats(),todays=D
     <div class="metric-value" aria-live="polite">${fig(cumulative?m.spent:tot)}</div>
     <p class="sub cycle-range">${cumulative?esc(m.name):esc(shortDate(t))+" · Today’s total"}</p>${budgetTargetHTML(m,false,true)}
   </section>
+  ${considerHomeHTML()}
   <section class="history today-history" aria-label="Today’s entries">
     <div class="section-head"><h3>Today’s entries</h3><span>${todays.length} ${todays.length===1?"entry":"entries"}</span></div>
     <div class="receipt-stack">
@@ -1295,7 +1303,7 @@ function viewOverview(){const m=monthStats();
 
 function modelOptionsHTML(){const q=norm(modelQuery),list=models?models.filter(m=>!q||norm(m.id+" "+m.name).includes(q)).slice(0,8):[];
   return list.map(m=>`<button type="button" data-act="pick-model" data-id="${esc(m.id)}" aria-pressed="${m.id===S.settings.model}"><span>${esc(m.id)}</span><span>${m.p||m.c?`$${(m.p*1e6).toFixed(2)} / $${(m.c*1e6).toFixed(2)} per 1M`:"free"}</span></button>`).join("")||`<p class="empty">No match.</p>`}
-const PREF_PAGES={appearance:'Appearance',budget:'Budget & financial month',categories:'Categories',intelligence:'AI & insights',learned:'Learned names',data:'Data & backup',erase:'Erase all data',categoryEdit:'Edit category',categoryOrder:'Category order',plans:'Plans',planEdit:'Edit plan',adjustment:'Rest of month'};
+const PREF_PAGES={features:'Optional features',appearance:'Appearance',budget:'Budget & financial month',categories:'Categories',intelligence:'AI & insights',learned:'Learned names',data:'Data & backup',erase:'Erase all data',categoryEdit:'Edit category',categoryOrder:'Category order',plans:'Plans',planEdit:'Edit plan',adjustment:'Rest of month'};
 let prefsPage='',eraseState=null,eraseBusy=false,importBusy=false,testBusy=false,categoryEdit=null,categoryBusy=false,categoryOrderDraft=null,planDraft=null,adjustmentDraft=null;
 function settingsRow(id,title,detail,ico){return `<button type="button" class="settings-row" data-act="prefs-page" data-page="${id}"><span class="settings-icon">${ico}</span><span class="settings-row-text"><strong>${esc(title)}</strong><small>${esc(detail)}</small></span><svg class="settings-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button>`}
 function prefsIcon(path){return `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`}
@@ -1306,6 +1314,7 @@ function settingsHome(){const s=S.settings;
     ${settingsRow('categories','Categories',categories().length+' categories',prefsIcon('<path d="M3 4h8l10 10-7 7L4 11z"/><circle cx="8" cy="8" r="1"/>'))}
     ${settingsRow('learned','Learned names',Object.keys(S.dict).length+' remembered names',prefsIcon('<path d="M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h5"/>'))}
   </div><div class="settings-group-label">Preferences</div><div class="settings-group">
+    ${settingsRow('features','Optional features',s.considerEnabled?'Consider enabled':'Consider disabled',prefsIcon('<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>'))}
     ${settingsRow('appearance','Appearance',COLOURWAYS[s.palette].name+' · '+s.theme[0].toUpperCase()+s.theme.slice(1),prefsIcon('<circle cx="12" cy="12" r="8"/><path d="M12 4v16"/>'))}
     ${settingsRow('intelligence','AI & insights',(aiReady()?'Connected':'Not connected')+' · '+INSIGHT_LANGUAGES[s.insightLanguage].label,prefsIcon('<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/>'))}
   </div><div class="settings-group-label">Storage</div><div class="settings-group">
@@ -1321,7 +1330,8 @@ function viewPrefs(){const s=S.settings;
   if(!prefsPage)return settingsHome();
   const titles=`${masthead()}<button type="button" class="settings-back" data-act="prefs-back"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 4-4 4 4 4"/></svg>${prefsPage==='erase'?'Data &amp; backup':prefsPage==='planEdit'?'Plans':['categoryEdit','categoryOrder'].includes(prefsPage)?'Categories':'Settings'}</button><h2 class="settings-subtitle">${esc(PREF_PAGES[prefsPage])}</h2>`;
   let content='';
-  if(prefsPage==='appearance')content=`<section class="sec appearance-section"><h3><span>Colour &amp; theme</span></h3>
+  if(prefsPage==='features')content=`<section class="sec"><h3><span>Consider</span>${sw('p-consider','considerEnabled','Enable Consider')}</h3><p class="note">Check the impact of a possible purchase and give yourself time to decide. Turning this off hides Consider without deleting its records or changing your expenses.</p></section>`;
+  else if(prefsPage==='appearance')content=`<section class="sec appearance-section"><h3><span>Colour &amp; theme</span></h3>
     <p class="note">Choose your accent colour and display mode.</p>
     <div class="palette-grid" role="group" aria-label="Accent colour">${Object.entries(COLOURWAYS).map(([id,p])=>`<button type="button" class="palette-choice" data-act="palette" data-v="${id}" aria-pressed="${s.palette===id}"><span class="palette-dot" style="background:${p.colour}"></span><span>${p.name}</span>${s.palette===id?`<span class="palette-tick" aria-hidden="true">✓</span>`:""}</button>`).join("")}</div>
     <div class="theme-choice" role="group" aria-label="Display theme">${THEME_MODES.map(m=>`<button type="button" data-act="theme" data-v="${m}" aria-pressed="${s.theme===m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join("")}</div>
@@ -1432,7 +1442,7 @@ async function openSheet(id,preset={}){
   if(!dbReady||eraseBusy||categoryBusy)return;
   const e=id?await getEntry(id):null;
   if(id&&!e){toast("Entry not found.");return}
-  sheet={id:e?.id||null,type:e?.type||preset.type||"purchase",name:e?.name||preset.name||"",amt:e?plain(e.amount):"",date:e?.date||preset.date||today(),category:e?.category||"",planId:e?.planId||preset.planId||"",err:"",armed:false};
+  sheet={id:e?.id||null,type:e?.type||preset.type||"purchase",name:e?.name||preset.name||"",amt:e?plain(e.amount):preset.amount?plain(preset.amount):"",considerId:preset.considerId||null,date:e?.date||preset.date||today(),category:e?.category||"",planId:e?.planId||preset.planId||"",err:"",armed:false};
   sheetReturnFocus=document.activeElement;
   document.body.classList.add("dialog-open");renderSheet();
   $("sheet-root").querySelector(".sheet")?.scrollTo(0,0)
@@ -1442,13 +1452,13 @@ function closeSheet(){document.activeElement?.blur();sheet=null;$("sheet-root").
 function syncSheetViewport(){const vv=window.visualViewport,root=$("sheet-root");if(!root)return;const scrim=root.querySelector(".scrim");if(!scrim)return;if(vv&&Math.abs(vv.scale-1)<.02){scrim.style.top=vv.offsetTop+"px";scrim.style.height=vv.height+"px";scrim.style.bottom="auto"}else{scrim.style.removeProperty("top");scrim.style.removeProperty("height");scrim.style.removeProperty("bottom")}}
 window.visualViewport?.addEventListener("resize",syncSheetViewport);window.visualViewport?.addEventListener("scroll",syncSheetViewport);window.addEventListener("resize",syncSheetViewport);
 function renderSheet(){if(!sheet){closeSheet();return}if(sheet.smart){renderSmartSheet();return}const s=sheet,t=today();
-  const types=[["purchase","Purchase"],["unknown","No name"],["adjustment","Adjustment"]];
+  const types=s.considerId?[["purchase","Purchase"]]:[["purchase","Purchase"],["unknown","No name"],["adjustment","Adjustment"]];
   if(s.id&&s.type==="repayment")types.push(["repayment","Repayment"]);
   const hint={purchase:"",unknown:"Counts as spending, kept out of categories.",adjustment:"Enter a positive amount to increase spending, or a negative amount to reduce it.",repayment:"Historical repayment record. Not counted as spending."}[s.type];
   const fid=document.activeElement?.id;
   $("sheet-root").innerHTML=`<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-label="Expense entry">
     <h3 class="entry-sheet-title">${s.id?"Edit expense":"New expense"}</h3>
-    ${!s.id?entryModes(false):""}
+    ${!s.id&&!s.considerId?entryModes(false):""}
     <div class="opts" role="group" aria-label="Type">${types.map(([k,l])=>`<button type="button" data-sact="type" data-v="${k}" aria-pressed="${s.type===k}">${l}</button>`).join("")}</div>
     ${hint?`<p class="note">${hint}</p>`:""}
     <label class="fld"><span>Name</span><input class="in" id="s-name" data-s="name" value="${esc(s.name)}" placeholder="${s.type==="unknown"?"???":s.type==="adjustment"?"e.g. Refund":"Lunch"}" maxlength="40" autocapitalize="words"></label>
@@ -1459,7 +1469,7 @@ function renderSheet(){if(!sheet){closeSheet();return}if(sheet.smart){renderSmar
     ${s.type!=="repayment"?planField(s.planId,'id="s-plan" data-s="planId"'):""}<p class="err" role="status">${esc(s.err)}</p>
     <div class="acts" style="margin-top:24px">${s.id?`<button type="button" class="link warn" data-sact="delete">${s.armed?"Tap again to delete":"Delete"}</button>`:`<button type="button" class="link" data-sact="cancel">Cancel</button>`}<button type="button" class="btn push" data-sact="save">Save</button></div>
   </div></div>`;syncSheetViewport();if(fid&&fid.startsWith("s-"))$(fid)?.focus({preventScroll:true})}
-async function saveSheet(){const s=sheet;if(!s)return;const allowNeg=s.type==="adjustment",amount=parseMoney(allowNeg?String(s.amt).trim().replace(/^\+/,""):s.amt,allowNeg);let name=s.name.trim();
+async function saveSheet(){const s=sheet;if(!s||s.considerSaving)return;const allowNeg=s.type==="adjustment",amount=parseMoney(allowNeg?String(s.amt).trim().replace(/^\+/,""):s.amt,allowNeg);let name=s.name.trim();
   if(!name){if(s.type==="unknown")name="???";else if(s.type==="adjustment")name="Adjustment";else if(s.type==="repayment")name="Repayment";else{s.err="Add a short name.";renderSheet();return}}
   if(!validDate(s.date)){s.err="Choose a valid date.";renderSheet();return}
   if(amount==null){s.err=allowNeg?"Enter a nonzero positive or negative amount.":"Enter a valid amount above zero.";renderSheet();return}
@@ -1473,9 +1483,14 @@ async function saveSheet(){const s=sheet;if(!s)return;const allowNeg=s.type==="a
   else if(s.category){if(s.category!==prevCat||e.status!=="approved"||norm(prevName)!==norm(name))chosen=s.category}
   else if(isNew||prevType!=="purchase"||norm(prevName)!==norm(name))ask=categorize(e);
   else if(prevCat){e.category=null;e.status="none"}
-  try{await dbPut(e);if(chosen)await setCategory(e,chosen)}catch(err){s.err="Could not save: "+err.message;renderSheet();return}
+  const linked=s.considerId?S.considerations.find(x=>x.id===s.considerId&&x.status==="waiting"):null;
+  if(s.considerId&&!linked){s.err="This consideration has already been resolved.";renderSheet();return}
+  if(linked){s.considerSaving=true;for(const el of $("sheet-root").querySelectorAll("button,input,select"))el.disabled=true;}
+  try{if(linked)await commitConsiderPurchase(linked,e);else await dbPut(e);if(chosen)await setCategory(e,chosen)}catch(err){
+    if(linked&&S.considerations.find(x=>x.id===linked.id)?.status==="purchased"){closeSheet();await refreshView();toast("Purchase recorded; category can be edited in Receipt.");return}
+    s.considerSaving=false;s.err="Could not save: "+err.message;renderSheet();return}
   const id=e.id;closeSheet();await refreshView();
-  toast(isNew?`${e.name} saved.`:`Updated ${e.name}.`,async()=>{try{if(isNew)await dbDelete(id);else await dbPut(old);await refreshView()}catch(err){toast("Undo failed: "+err.message)}});
+  toast(isNew?`${e.name} saved.`:`Updated ${e.name}.`,async()=>{try{if(linked)await undoConsiderPurchase(linked,id);else if(isNew)await dbDelete(id);else await dbPut(old);await refreshView()}catch(err){toast("Undo failed: "+err.message)}});
   if(ask&&aiReady())queueAI([id])
 }
 
@@ -1505,12 +1520,13 @@ async function backupJSON(){
   await saveQueue.catch(()=>{});
   const [rows,archive]=await Promise.all([dbAll(),dbRequest(db.transaction("legacyArchive","readonly").objectStore("legacyArchive").get("history"))]);
   const {key,...settings}=S.settings;
-  return JSON.stringify({app:"pocket-ledger",version:2,plans:S.plans,spendingAdjustments:S.spendingAdjustments,exported:new Date().toISOString(),
+  return JSON.stringify({app:"pocket-ledger",version:2,considerations:S.considerations,plans:S.plans,spendingAdjustments:S.spendingAdjustments,exported:new Date().toISOString(),
     entries:rows.map(({normalisedName,...e})=>e),dict:S.dict,customCategories:S.customCategories,categoryList:categories(),builtinCategoryMap:S.builtinCategoryMap,octopusCategory:S.octopusCategory,
     ai:{requests:S.ai.requests,cost:S.ai.cost},settings,legacy:archive?.value||{}},null,1)
 }
 function validateBackup(p){
   if(!p||p.app!=="pocket-ledger"||![1,2].includes(p.version)||!Array.isArray(p.entries))throw Error("That file isn't a valid Pocket Ledger backup.");
+  if(p.considerations!=null&&!validConsiderations(p.considerations))throw Error("Invalid considerations in backup.");
   if(p.plans!=null&&!validPlans(p.plans))throw Error("Invalid plans in backup.");
   if(p.spendingAdjustments!=null&&!validAdjustments(p.spendingAdjustments))throw Error("Invalid spending adjustments in backup.");
   const planIds=new Set((p.plans||[]).map(p=>p.id));
@@ -1536,7 +1552,7 @@ async function importData(text,mode="merge"){
   const d=defaults(),opts=p.settings||{},ai=p.ai||{},key=S.settings.key;
   const imported=Array.isArray(p.customCategories)?p.customCategories:[];
   const importedList=p.categoryList||defaultCategoryList(imported);
-  let newState={...d,plans:p.plans||[],spendingAdjustments:p.spendingAdjustments||[],dict:p.dict||{},customCategories:imported,categoryList:importedList,builtinCategoryMap:categoryAliases(importedList,p.builtinCategoryMap),octopusCategory:p.octopusCategory,aiResults:{},ai:{requests:Number.isSafeInteger(ai.requests)&&ai.requests>=0?ai.requests:0,cost:Number.isFinite(ai.cost)&&ai.cost>=0?ai.cost:0,lastError:""},
+  let newState={...d,considerations:p.considerations||[],plans:p.plans||[],spendingAdjustments:p.spendingAdjustments||[],dict:p.dict||{},customCategories:imported,categoryList:importedList,builtinCategoryMap:categoryAliases(importedList,p.builtinCategoryMap),octopusCategory:p.octopusCategory,aiResults:{},ai:{requests:Number.isSafeInteger(ai.requests)&&ai.requests>=0?ai.requests:0,cost:Number.isFinite(ai.cost)&&ai.cost>=0?ai.cost:0,lastError:""},
     settings:{...d.settings,...opts,key,cycleStart:validCycleStart(opts.cycleStart)?opts.cycleStart:1}};
   let archive=p.version===2?p.legacy||{}:{card:p.card||[],recon:p.recon||{}};
   try{
@@ -1553,7 +1569,7 @@ async function importData(text,mode="merge"){
       const pm=mergedPlans(S.plans,p.plans||[]),am=mergeSpendingAdjustments(S.spendingAdjustments,p.spendingAdjustments||[]);
       const incoming=p.entries.filter(e=>!ids.has(e.id)).map(e=>{const row={...e};if(row.planId)row.planId=pm.mapping.get(row.planId);if(!row.category)return row;const to=mapping.get(row.category)??null;return to===row.category?row:reviseCategoryRecord(row,row.category,to)});
       const incomingDict=Object.fromEntries(Object.entries(p.dict||{}).filter(([k,v])=>typeof k==="string"&&mapping.get(v)).map(([k,v])=>[k,mapping.get(v)]));
-      newState=syncCustomCategories({...stateSnapshot(),plans:pm.plans,spendingAdjustments:am.list,categoryList:union,octopusCategory:octopusCategory()||mapping.get(p.octopusCategory)||findOctopusCategory(union),dict:{...S.dict,...incomingDict},aiResults:{}});
+      newState=syncCustomCategories({...stateSnapshot(),considerations:mergeConsiderations(S.considerations,p.considerations||[]),plans:pm.plans,spendingAdjustments:am.list,categoryList:union,octopusCategory:octopusCategory()||mapping.get(p.octopusCategory)||findOctopusCategory(union),dict:{...S.dict,...incomingDict},aiResults:{}});
       await dbWrite(["entries","app"],tx=>{const store=tx.objectStore("entries");for(const e of incoming)store.add(recordFor(e));
         tx.objectStore("app").put({key:"current",value:structuredClone(newState)})});
       normaliseState(newState);aiCache.clear();queryPlans.clear();await refreshView();toast(`Imported ${incoming.length} new entries. Skipped ${p.entries.length-incoming.length} duplicates.${am.skipped?' Kept local spending references over '+am.skipped+' overlapping imported references.':''}`)
@@ -2077,6 +2093,7 @@ async function saveAdjustment(stop=false){
 }
 
 const ACT={
+  "consider-open":()=>openConsider(),
   "prefs-page":el=>openPrefsPage(el.dataset.page),
   "adjustment-open":()=>{adjustmentDraft=null;prefsPage="adjustment";if(view==="prefs"){refreshView();window.scrollTo(0,0)}else location.hash="prefs"},
   "adj-new":()=>startAdjustment(),
@@ -2179,6 +2196,7 @@ $("main").addEventListener("change",e=>{const t=e.target,d=t.dataset;
   else if(t.id==="p-import"&&t.files?.[0]&&!importBusy&&!eraseBusy){const mode=$("p-import-mode")?.value||"merge";importBusy=true;t.files[0].text().then(txt=>importData(txt,mode)).catch(err=>toast(err.message)).finally(()=>{importBusy=false;updateEraseButton()});t.value=""}});
 async function awaitPersistAndRefresh(){try{await persist();await refreshView()}catch(err){toast("Could not save financial month: "+err.message)}}
 $("sheet-root").addEventListener("click",async e=>{
+  if(sheet?.considerSaving)return;
   if(e.target.classList.contains("scrim")){if(!sheet?.smart?.saving)closeSheet();return}
   const el=e.target.closest("[data-sact]");if(!el||!sheet)return;const a=el.dataset.sact;
   if(a==="smart-open"){if(sheet.smart||sheet.id)return;document.activeElement?.blur();sheet.smart=sheet.smartDraft||{text:"",rows:[],error:"",busy:false,stage:"input",offerAI:false};renderSmartSheet();return}
@@ -2200,7 +2218,7 @@ $("sheet-root").addEventListener("keydown",e=>{
     if(e.shiftKey&&(document.activeElement===first||!$("sheet-root").contains(document.activeElement))){e.preventDefault();last.focus()}
     else if(!e.shiftKey&&(document.activeElement===last||!$("sheet-root").contains(document.activeElement))){e.preventDefault();first.focus()}}
   if(e.key==="Enter"&&e.target.tagName==="INPUT"&&!e.isComposing){e.preventDefault();if(!sheet?.smart)saveSheet()}});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheet&&!categoryModal&&!sheet.smart?.saving)closeSheet()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheet&&!categoryModal&&!sheet.smart?.saving&&!sheet.considerSaving)closeSheet()});
 document.getElementById("new-tab").addEventListener("click",()=>openSheet(null));
 $("main").addEventListener("change",async e=>{if(e.target.dataset.reviewCat){const entry=await getEntry(e.target.dataset.reviewCat),cat=e.target.value;
   if(!entry||!categories().includes(cat))return;try{const n=await setCategory(entry,cat);await refreshView();toast(`${entry.name}: ${cat}.${n?` Applied to ${n} more.`:""}`)}catch(err){toast("Could not save: "+err.message)}}
@@ -2217,6 +2235,117 @@ $("category-root").addEventListener("keydown",e=>{if(!categoryModal)return;
     else if(!e.shiftKey&&document.activeElement===a.at(-1)){e.preventDefault();a[0].focus()}}});
 window.matchMedia("(prefers-color-scheme: dark)")?.addEventListener?.("change",()=>{if(S.settings.theme==="system")applyAppearance()});
 window.addEventListener("hashchange",route);
+
+
+/* Optional purchase consideration. Amounts are integer minor units, never ledger entries
+   until the user explicitly saves a real purchase through the existing expense sheet. */
+function validConsiderations(xs){
+  return Array.isArray(xs)&&xs.length<=1000&&new Set(xs.map(x=>x?.id)).size===xs.length&&xs.every(x=>x&&typeof x.id==="string"&&/^[a-zA-Z0-9_]{1,80}$/.test(x.id)&&typeof x.name==="string"&&x.name.trim().length>0&&x.name.length<=40&&Number.isSafeInteger(x.amount)&&x.amount>0&&Number.isSafeInteger(x.created)&&x.created>0&&Number.isSafeInteger(x.until)&&x.until>=x.created&&["waiting","released","purchased"].includes(x.status)&&(!x.entryId||typeof x.entryId==="string"&&/^[a-zA-Z0-9_-]{1,80}$/.test(x.entryId)));
+}
+function mergeConsiderations(local,incoming){
+  const m=new Map(local.map(x=>[x.id,x]));for(const x of incoming)if(!m.has(x.id))m.set(x.id,x);
+  const list=[...m.values()];if(!validConsiderations(list))throw Error("Too many or invalid considerations.");return list;
+}
+function considerHomeHTML(){
+  if(!S.settings.considerEnabled)return "";
+  const active=S.considerations.filter(x=>x.status==="waiting"),ready=active.filter(x=>x.until<=Date.now()).length;
+  return `<section class="consider-home"><button class="settings-row" type="button" data-act="consider-open"><span class="settings-icon">${prefsIcon('<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>')}</span><span class="settings-row-text"><strong>Consider a purchase</strong><small>${ready?ready+" ready to reconsider":active.length?active.length+" on hold":"Check the impact before spending"}</small></span><svg class="settings-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button></section>`;
+}
+function considerImpact(amount,m,a){
+  const target=Number.isSafeInteger(m.budget)&&m.budget>0?m.budget:null;
+  const outlook=a?.kind==="month"&&!a.complete?a.outlook:null;
+  const reference=outlook!==null?Math.floor((outlook-m.everyday)/Math.max(1,m.daysLeft)):target!==null?Math.floor((target-m.everyday)/Math.max(1,m.daysLeft)):null;
+  return {target,outlook,reference,days:reference>0?amount/reference:null,after:outlook!==null?outlook-m.everyday-amount:target!==null?target-m.everyday-amount:null};
+}
+function considerImpactHTML(amount){
+  const m=monthStats(),a=adjustmentVisible(m),v=considerImpact(amount,m,a);
+  const row=(label,value)=>`<div class="line"><span>${label}</span><strong>${value}</strong></div>`;
+  const left=v.after===null?"No target set":v.after<0?money(-v.after)+" above":money(v.after)+" left";
+  return `<div class="consider-impact">${row("Everyday spending after purchase",money(m.everyday+amount))}${row(v.outlook!==null?"Rest of month outlook": "Monthly target",left)}${v.days!==null?row("Equivalent daily references",v.days.toFixed(1)+" days"):""}<p class="note">Illustration for an extra everyday purchase today. Not an affordability check; does not include unrecorded bills or income. Your saved target stays unchanged.</p></div>`;
+}
+let considerDialog=null,considerBusy=false;
+function considerWaitOptions(amount){
+  const recommended=amount<15000?12:amount<40000?24:amount<120000?48:amount<500000?168:336;
+  const options=[[12,"12 hours"],[24,"24 hours"],[48,"48 hours"],[168,"7 days"],[336,"14 days"],[0,"Until next financial month"]];
+  return options.map(([v,l])=>`<option value="${v}" ${v===recommended?"selected":""}>${l}${v===recommended?" · Suggested":""}</option>`).join("");
+}
+function openConsider(){
+  if(!S.settings.considerEnabled||!dbReady||loading||sheet||considerDialog||eraseBusy||categoryBusy)return;
+  const d=document.createElement("dialog");d.className="consider-dialog";d.setAttribute("aria-label","Consider a purchase");
+  document.body.appendChild(d);considerDialog=d;renderConsiderList();
+  d.addEventListener("close",()=>{d.remove();considerDialog=null;considerDraft=null;if(dbReady)render()},{once:true});
+  d.addEventListener("cancel",e=>{if(considerBusy)e.preventDefault()});
+  d.addEventListener("click",handleConsiderClick);
+  d.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="consider-form")previewConsider()});
+  d.showModal();
+}
+function considerFrame(title,body){return `<div class="consider-heading"><h3>${title}</h3><button type="button" class="link ink" data-consider="close">Close</button></div>${body}`}
+function renderConsiderList(){
+  if(!considerDialog)return;
+  const active=S.considerations.filter(x=>x.status==="waiting").sort((a,b)=>a.until-b.until);
+  const past=S.considerations.filter(x=>x.status!=="waiting").sort((a,b)=>(b.resolved||b.created)-(a.resolved||a.created));
+  const item=x=>`<button class="consider-item" data-consider="review" data-id="${esc(x.id)}" type="button"><span><strong>${esc(x.name)}</strong><small>${x.status==="waiting"?x.until<=Date.now()?"Ready to reconsider":"On hold until "+esc(new Date(x.until).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"})):x.status==="released"?"Let go":"Purchase recorded"}</small></span><strong>${money(x.amount)}</strong></button>`;
+  considerDialog.innerHTML=considerFrame("Consider",`<p class="note">A little space between wanting and buying.</p><button type="button" class="btn consider-primary" data-consider="new">Consider a purchase</button>${active.length?`<h4>On hold</h4>${active.map(item).join("")}`:'<p class="note">Nothing on hold.</p>'}${past.length?`<h4>Recent decisions</h4>${past.slice(0,20).map(item).join("")}`:""}`);
+}
+function renderConsiderInput(edit=false){
+  if(!edit)considerDraft=null;
+  considerDialog.innerHTML=considerFrame("Thinking of buying?",`<form id="consider-form"><label class="fld"><span>What is it?</span><input class="in" id="consider-name" required maxlength="40" placeholder="e.g. A new game"></label><label class="fld"><span>Amount · ${esc(S.settings.currency)}</span><input class="in" id="consider-amount" required inputmode="decimal" placeholder="0"></label><p class="err" id="consider-error" role="status"></p><button class="btn consider-primary" type="submit">See the impact</button></form>`);
+  if(edit&&considerDraft){$("consider-name").value=considerDraft.name;$("consider-amount").value=plain(considerDraft.amount)}
+  $("consider-name").focus();
+}
+let considerDraft=null;
+function previewConsider(){
+  const name=$("consider-name").value.trim(),amount=parseMoney($("consider-amount").value);
+  if(!name||amount===null){$("consider-error").textContent="Enter a name and an amount above zero.";return}
+  considerDraft={name,amount};
+  considerDialog.innerHTML=considerFrame("Before you buy",`<p>${esc(name)}</p><h2>${money(amount)}</h2>${considerImpactHTML(amount)}<label class="fld"><span>Time to reconsider</span><select class="in" id="consider-wait">${considerWaitOptions(amount)}</select></label><button class="btn consider-primary" type="button" data-consider="hold">Consider later</button><button class="consider-secondary" type="button" data-consider="release-new">Let it go</button><button class="consider-secondary" type="button" data-consider="edit">Edit details</button><p class="err" id="consider-error" role="status"></p>`);
+}
+function considerReview(x){
+  const waiting=x.status==="waiting",ready=x.until<=Date.now();
+  considerDialog.innerHTML=considerFrame(esc(x.name),`<h2>${money(x.amount)}</h2>${waiting?considerImpactHTML(x.amount):""}${waiting?`<p class="note">${ready?"The wait is over. You do not have to buy it.":"On hold until "+esc(new Date(x.until).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"}))}</p><button type="button" class="btn consider-primary" data-consider="release" data-id="${x.id}">Let it go</button><button type="button" class="consider-secondary" data-consider="extend" data-id="${x.id}">Hold for another 48 hours</button><button type="button" class="consider-secondary" data-consider="record" data-id="${x.id}">Already bought · Record expense</button>`:`<p class="note">${x.status==="released"?"You chose not to buy it. No expense or saving has been added.":"Purchase recorded. Find the actual transaction in Receipt."}</p>`}<button type="button" class="consider-secondary" data-consider="list">Back to Consider</button><p class="err" id="consider-error" role="status"></p>`);
+}
+async function writeConsiderations(next){
+  if(!validConsiderations(next))throw Error("Consideration storage limit reached or invalid data.");
+  const previous=S.considerations;S.considerations=next;
+  try{await persist()}catch(e){S.considerations=previous;throw e}
+}
+async function commitConsiderPurchase(x,e){
+  await saveQueue.catch(()=>{});
+  const previous=S.considerations;
+  const next=previous.map(v=>v.id===x.id?{...v,status:"purchased",entryId:e.id,resolved:Date.now()}:v);
+  S.considerations=next;
+  const snapshot=structuredClone(stateSnapshot());
+  const job=dbWrite(["entries","app"],tx=>{tx.objectStore("entries").add(recordFor(e));tx.objectStore("app").put({key:"current",value:snapshot})});
+  saveQueue=job;try{await job}catch(err){S.considerations=previous;throw err}
+}
+async function undoConsiderPurchase(x,id){
+  await saveQueue.catch(()=>{});
+  const previous=S.considerations;
+  const next=previous.map(v=>v.id===x.id&&v.entryId===id?x:v);
+  S.considerations=next;
+  const snapshot=structuredClone(stateSnapshot());
+  const job=dbWrite(["entries","app"],tx=>{tx.objectStore("entries").delete(id);tx.objectStore("app").put({key:"current",value:snapshot})});
+  saveQueue=job;try{await job}catch(err){S.considerations=previous;throw err}
+}
+async function handleConsiderClick(e){
+  const b=e.target.closest("[data-consider]");if(!b||considerBusy||!S.settings.considerEnabled)return;
+  const act=b.dataset.consider,x=S.considerations.find(v=>v.id===b.dataset.id);
+  if(act==="close"){considerDialog.close();return}if(act==="new"||act==="edit"){renderConsiderInput(act==="edit");return}if(act==="list"){renderConsiderList();return}if(act==="review"&&x){considerReview(x);return}
+  if(act==="record"&&x?.status==="waiting"){considerDialog.close();await openSheet(null,{name:x.name,amount:x.amount,considerId:x.id});return}
+  considerBusy=true;for(const el of considerDialog.querySelectorAll("button"))el.disabled=true;
+  try{
+    let next=S.considerations;
+    if((act==="hold"||act==="release-new")&&considerDraft){
+      const now=Date.now(),h=Number($("consider-wait").value);
+      const until=h===0?Math.max(now,new Date(cycleBounds().next+"T00:00:00").getTime()):now+h*3600000;
+      next=[...next,{id:uid(),...considerDraft,created:now,until,status:act==="hold"?"waiting":"released",...(act==="release-new"?{resolved:now}:{})}];
+    }else if(x?.status==="waiting"&&act==="release"){next=next.map(v=>v.id===x.id?{...v,status:"released",resolved:Date.now()}:v)}
+    else if(x?.status==="waiting"&&act==="extend"){next=next.map(v=>v.id===x.id?{...v,until:Math.max(Date.now(),v.until)+48*3600000}:v)}
+    else return;
+    await writeConsiderations(next);considerDraft=null;renderConsiderList();
+  }catch(err){const error=$("consider-error");if(error)error.textContent="Could not save: "+err.message;else toast("Could not save: "+err.message)}
+  finally{considerBusy=false;if(considerDialog)for(const el of considerDialog.querySelectorAll("button"))el.disabled=false}
+}
 
 // Open the database before showing or changing records; never display a false zero balance.
 bootstrap();
