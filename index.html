@@ -1485,7 +1485,7 @@ async function saveSheet(){const s=sheet;if(!s||s.considerSaving)return;const al
   else if(prevCat){e.category=null;e.status="none"}
   const linked=s.considerId?S.considerations.find(x=>x.id===s.considerId&&x.status==="waiting"):null;
   if(s.considerId&&!linked){s.err="This consideration has already been resolved.";renderSheet();return}
-  if(linked)s.considerSaving=true;
+  if(linked){s.considerSaving=true;for(const el of $("sheet-root").querySelectorAll("button,input,select"))el.disabled=true;}
   try{if(linked)await commitConsiderPurchase(linked,e);else await dbPut(e);if(chosen)await setCategory(e,chosen)}catch(err){
     if(linked&&S.considerations.find(x=>x.id===linked.id)?.status==="purchased"){closeSheet();await refreshView();toast("Purchase recorded; category can be edited in Receipt.");return}
     s.considerSaving=false;s.err="Could not save: "+err.message;renderSheet();return}
@@ -2196,6 +2196,7 @@ $("main").addEventListener("change",e=>{const t=e.target,d=t.dataset;
   else if(t.id==="p-import"&&t.files?.[0]&&!importBusy&&!eraseBusy){const mode=$("p-import-mode")?.value||"merge";importBusy=true;t.files[0].text().then(txt=>importData(txt,mode)).catch(err=>toast(err.message)).finally(()=>{importBusy=false;updateEraseButton()});t.value=""}});
 async function awaitPersistAndRefresh(){try{await persist();await refreshView()}catch(err){toast("Could not save financial month: "+err.message)}}
 $("sheet-root").addEventListener("click",async e=>{
+  if(sheet?.considerSaving)return;
   if(e.target.classList.contains("scrim")){if(!sheet?.smart?.saving)closeSheet();return}
   const el=e.target.closest("[data-sact]");if(!el||!sheet)return;const a=el.dataset.sact;
   if(a==="smart-open"){if(sheet.smart||sheet.id)return;document.activeElement?.blur();sheet.smart=sheet.smartDraft||{text:"",rows:[],error:"",busy:false,stage:"input",offerAI:false};renderSmartSheet();return}
@@ -2217,7 +2218,7 @@ $("sheet-root").addEventListener("keydown",e=>{
     if(e.shiftKey&&(document.activeElement===first||!$("sheet-root").contains(document.activeElement))){e.preventDefault();last.focus()}
     else if(!e.shiftKey&&(document.activeElement===last||!$("sheet-root").contains(document.activeElement))){e.preventDefault();first.focus()}}
   if(e.key==="Enter"&&e.target.tagName==="INPUT"&&!e.isComposing){e.preventDefault();if(!sheet?.smart)saveSheet()}});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheet&&!categoryModal&&!sheet.smart?.saving)closeSheet()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheet&&!categoryModal&&!sheet.smart?.saving&&!sheet.considerSaving)closeSheet()});
 document.getElementById("new-tab").addEventListener("click",()=>openSheet(null));
 $("main").addEventListener("change",async e=>{if(e.target.dataset.reviewCat){const entry=await getEntry(e.target.dataset.reviewCat),cat=e.target.value;
   if(!entry||!categories().includes(cat))return;try{const n=await setCategory(entry,cat);await refreshView();toast(`${entry.name}: ${cat}.${n?` Applied to ${n} more.`:""}`)}catch(err){toast("Could not save: "+err.message)}}
@@ -2262,7 +2263,7 @@ function considerImpactHTML(amount){
   const left=v.after===null?"No target set":v.after<0?money(-v.after)+" above":money(v.after)+" left";
   return `<div class="consider-impact">${row("Everyday spending after purchase",money(m.everyday+amount))}${row(v.outlook!==null?"Rest of month outlook": "Monthly target",left)}${v.days!==null?row("Equivalent daily references",v.days.toFixed(1)+" days"):""}<p class="note">Illustration for an extra everyday purchase today. Not an affordability check; does not include unrecorded bills or income. Your saved target stays unchanged.</p></div>`;
 }
-let considerDialog=null,considerBusy=false,considerTimer=0;
+let considerDialog=null,considerBusy=false;
 function considerWaitOptions(amount){
   const recommended=amount<15000?12:amount<40000?24:amount<120000?48:amount<500000?168:336;
   const options=[[12,"12 hours"],[24,"24 hours"],[48,"48 hours"],[168,"7 days"],[336,"14 days"],[0,"Until next financial month"]];
@@ -2272,7 +2273,7 @@ function openConsider(){
   if(!S.settings.considerEnabled||!dbReady||loading||sheet||considerDialog||eraseBusy||categoryBusy)return;
   const d=document.createElement("dialog");d.className="consider-dialog";d.setAttribute("aria-label","Consider a purchase");
   document.body.appendChild(d);considerDialog=d;renderConsiderList();
-  d.addEventListener("close",()=>{clearInterval(considerTimer);d.remove();considerDialog=null;if(dbReady)render()},{once:true});
+  d.addEventListener("close",()=>{d.remove();considerDialog=null;considerDraft=null;if(dbReady)render()},{once:true});
   d.addEventListener("cancel",e=>{if(considerBusy)e.preventDefault()});
   d.addEventListener("click",handleConsiderClick);
   d.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="consider-form")previewConsider()});
@@ -2286,8 +2287,10 @@ function renderConsiderList(){
   const item=x=>`<button class="consider-item" data-consider="review" data-id="${esc(x.id)}" type="button"><span><strong>${esc(x.name)}</strong><small>${x.status==="waiting"?x.until<=Date.now()?"Ready to reconsider":"On hold until "+esc(new Date(x.until).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"})):x.status==="released"?"Let go":"Purchase recorded"}</small></span><strong>${money(x.amount)}</strong></button>`;
   considerDialog.innerHTML=considerFrame("Consider",`<p class="note">A little space between wanting and buying.</p><button type="button" class="btn consider-primary" data-consider="new">Consider a purchase</button>${active.length?`<h4>On hold</h4>${active.map(item).join("")}`:'<p class="note">Nothing on hold.</p>'}${past.length?`<h4>Recent decisions</h4>${past.slice(0,20).map(item).join("")}`:""}`);
 }
-function renderConsiderInput(){
+function renderConsiderInput(edit=false){
+  if(!edit)considerDraft=null;
   considerDialog.innerHTML=considerFrame("Thinking of buying?",`<form id="consider-form"><label class="fld"><span>What is it?</span><input class="in" id="consider-name" required maxlength="40" placeholder="e.g. A new game"></label><label class="fld"><span>Amount · ${esc(S.settings.currency)}</span><input class="in" id="consider-amount" required inputmode="decimal" placeholder="0"></label><p class="err" id="consider-error" role="status"></p><button class="btn consider-primary" type="submit">See the impact</button></form>`);
+  if(edit&&considerDraft){$("consider-name").value=considerDraft.name;$("consider-amount").value=plain(considerDraft.amount)}
   $("consider-name").focus();
 }
 let considerDraft=null;
@@ -2295,7 +2298,7 @@ function previewConsider(){
   const name=$("consider-name").value.trim(),amount=parseMoney($("consider-amount").value);
   if(!name||amount===null){$("consider-error").textContent="Enter a name and an amount above zero.";return}
   considerDraft={name,amount};
-  considerDialog.innerHTML=considerFrame("Before you buy",`<p>${esc(name)}</p><h2>${money(amount)}</h2>${considerImpactHTML(amount)}<label class="fld"><span>Time to reconsider</span><select class="in" id="consider-wait">${considerWaitOptions(amount)}</select></label><button class="btn consider-primary" type="button" data-consider="hold">Consider later</button><button class="consider-secondary" type="button" data-consider="release-new">Let it go</button><button class="consider-secondary" type="button" data-consider="new">Edit details</button><p class="err" id="consider-error" role="status"></p>`);
+  considerDialog.innerHTML=considerFrame("Before you buy",`<p>${esc(name)}</p><h2>${money(amount)}</h2>${considerImpactHTML(amount)}<label class="fld"><span>Time to reconsider</span><select class="in" id="consider-wait">${considerWaitOptions(amount)}</select></label><button class="btn consider-primary" type="button" data-consider="hold">Consider later</button><button class="consider-secondary" type="button" data-consider="release-new">Let it go</button><button class="consider-secondary" type="button" data-consider="edit">Edit details</button><p class="err" id="consider-error" role="status"></p>`);
 }
 function considerReview(x){
   const waiting=x.status==="waiting",ready=x.until<=Date.now();
@@ -2310,21 +2313,24 @@ async function commitConsiderPurchase(x,e){
   await saveQueue.catch(()=>{});
   const previous=S.considerations;
   const next=previous.map(v=>v.id===x.id?{...v,status:"purchased",entryId:e.id,resolved:Date.now()}:v);
-  const snapshot=structuredClone({...stateSnapshot(),considerations:next});
+  S.considerations=next;
+  const snapshot=structuredClone(stateSnapshot());
   const job=dbWrite(["entries","app"],tx=>{tx.objectStore("entries").add(recordFor(e));tx.objectStore("app").put({key:"current",value:snapshot})});
-  saveQueue=job;await job;S.considerations=next;
+  saveQueue=job;try{await job}catch(err){S.considerations=previous;throw err}
 }
 async function undoConsiderPurchase(x,id){
   await saveQueue.catch(()=>{});
-  const next=S.considerations.map(v=>v.id===x.id&&v.entryId===id?x:v);
-  const snapshot=structuredClone({...stateSnapshot(),considerations:next});
+  const previous=S.considerations;
+  const next=previous.map(v=>v.id===x.id&&v.entryId===id?x:v);
+  S.considerations=next;
+  const snapshot=structuredClone(stateSnapshot());
   const job=dbWrite(["entries","app"],tx=>{tx.objectStore("entries").delete(id);tx.objectStore("app").put({key:"current",value:snapshot})});
-  saveQueue=job;await job;S.considerations=next;
+  saveQueue=job;try{await job}catch(err){S.considerations=previous;throw err}
 }
 async function handleConsiderClick(e){
   const b=e.target.closest("[data-consider]");if(!b||considerBusy||!S.settings.considerEnabled)return;
   const act=b.dataset.consider,x=S.considerations.find(v=>v.id===b.dataset.id);
-  if(act==="close"){considerDialog.close();return}if(act==="new"){renderConsiderInput();return}if(act==="list"){renderConsiderList();return}if(act==="review"&&x){considerReview(x);return}
+  if(act==="close"){considerDialog.close();return}if(act==="new"||act==="edit"){renderConsiderInput(act==="edit");return}if(act==="list"){renderConsiderList();return}if(act==="review"&&x){considerReview(x);return}
   if(act==="record"&&x?.status==="waiting"){considerDialog.close();await openSheet(null,{name:x.name,amount:x.amount,considerId:x.id});return}
   considerBusy=true;for(const el of considerDialog.querySelectorAll("button"))el.disabled=true;
   try{
