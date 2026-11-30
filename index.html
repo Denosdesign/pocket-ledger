@@ -591,9 +591,9 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:max(16px,
 
 .tabs a[aria-current="page"]:hover{color:var(--muted);background:transparent}
 .tabs a[aria-current="page"] .nav-icon{color:var(--accent)}
-.receipt-review-link{display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none;min-height:44px;margin:0 0 10px;font-size:13px}
-.receipt-review-link svg,.review-back svg{width:18px;height:18px;fill:none;stroke:var(--accent-ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.receipt-review-link small{margin-left:auto;color:var(--muted);font-size:11px}.receipt-review-link .review-chevron{width:14px;color:var(--muted);stroke:currentColor}
+.receipt-heading-tools{display:flex;align-items:center;gap:8px;flex:none}.receipt-review-link{position:relative;display:grid;place-items:center;width:44px;height:44px;flex:none;color:var(--accent-ink);text-decoration:none;border-radius:50%;background:var(--soft)}
+.receipt-review-link svg,.review-back svg{width:18px;height:18px;fill:none;stroke:var(--accent-ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}.receipt-review-link svg{width:21px;height:21px}
+.receipt-review-count{position:absolute;right:0;top:0;display:grid;place-items:center;min-width:16px;height:16px;padding:0 3px;border-radius:999px;background:var(--accent);color:var(--button-ink);font-size:10px;line-height:1}.receipt-review-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .review-back{display:inline-flex;align-items:center;min-height:44px;gap:4px;color:var(--accent-ink);font-size:13px;text-decoration:none}
 .consider-page-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.consider-page-heading .link{min-height:44px;padding:0 4px}.consider-page-section .consider-item:last-child{border-bottom:0}
 </style>
@@ -1269,8 +1269,7 @@ function viewReceipt(){const t=today(),periodOptions=[
   const days=new Map();for(const e of list){if(!days.has(e.date))days.set(e.date,[]);days.get(e.date).push(e)}
   const f=(k,l)=>`<button class="link" data-act="filter" data-f="${k}" aria-pressed="${receiptFilter===k}">${l}</button>`;
   return `${masthead()}
-  <div class="receipt-heading"><h2>Receipt</h2><button type="button" class="receipt-ask" data-act="ask-toggle" aria-expanded="${askOpen}" aria-controls="ledger-ask-panel">${aiMark}<span>${askOpen?"Close":"Ask"}</span></button></div>
-  ${S.settings.considerEnabled?receiptReviewLink():""}
+  <div class="receipt-heading"><h2>Receipt</h2><div class="receipt-heading-tools">${S.settings.considerEnabled?receiptReviewLink():""}<button type="button" class="receipt-ask" data-act="ask-toggle" aria-expanded="${askOpen}" aria-controls="ledger-ask-panel">${aiMark}<span>${askOpen?"Close":"Ask"}</span></button></div></div>
   ${askOpen?askHTML():""}
   <section class="receipt-period" aria-label="Selected period"><div class="period-tools"><label class="sr" for="period-select">Date range</label><select class="in sm" id="period-select" data-period="1">${periodOptions.map(([v,n])=>`<option value="${v}" ${receiptPeriod===v?"selected":""}>${n}</option>`).join("")}</select><svg class="period-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></div>
   ${receiptPeriod==="custom"?`<div class="period-custom"><label class="fld"><span>From</span><input class="in sm" type="date" data-range="from" value="${receiptFrom}"></label><label class="fld"><span>To</span><input class="in sm" type="date" data-range="to" value="${receiptTo}"></label></div>`:""}
@@ -2386,7 +2385,7 @@ function syncDecisionTab(){
 }
 function receiptReviewLink(){
   const n=DATA.reviewCount||0;
-  return `<a class="receipt-review-link" href="#review"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.7"/><path d="m8 12.2 2.6 2.6L16.6 9"/></svg><span>Review transactions</span><small>${n?n+" to review":"All sorted"}</small><svg class="review-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>`;
+  return `<a class="receipt-review-link" href="#review" aria-label="${n?"Review transactions, "+n+" pending":"Review transactions"}" title="Review transactions"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.7"/><path d="m8 12.2 2.6 2.6L16.6 9"/></svg>${n?`<span class="receipt-review-count" aria-hidden="true">${n>99?"99+":n}</span>`:""}</a>`;
 }
 function viewConsider(){
   if(!S.settings.considerEnabled)return `${masthead()}<h2>Consider</h2><p class="note">Consider is turned off.</p><a class="link ink" href="#review">Open Review</a>`;
