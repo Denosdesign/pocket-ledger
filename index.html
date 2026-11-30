@@ -154,7 +154,6 @@ body.dialog-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:360px){.fig{font-size:84px}}
 
-.consider-home{margin:0 0 20px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface)}
 .consider-dialog{color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:20px 20px 0 0;width:min(100%,520px);max-width:100%;max-height:92dvh;overflow:auto;margin:auto auto 0;padding:24px 24px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box}
 .consider-dialog::backdrop{background:rgba(0,0,0,.38)}
 .consider-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.consider-heading h3{font-size:21px;margin:0}.consider-dialog h2{margin:8px 0 18px;font-size:32px;font-variant-numeric:tabular-nums}.consider-dialog h4{margin:24px 0 8px;font-size:14px}.consider-primary,.consider-secondary{width:100%;margin-top:12px;min-height:44px}.consider-secondary{border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font:inherit}.consider-impact{padding:12px;border:1px solid var(--line);border-radius:12px;margin:14px 0}.consider-impact .line{display:flex;justify-content:space-between;gap:12px;padding:8px 0}.consider-impact strong{text-align:right}.consider-item{width:100%;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;text-align:left;padding:14px 0;font:inherit}.consider-item small{display:block;color:var(--muted);margin-top:4px}.consider-item strong{overflow-wrap:anywhere}.consider-dialog .note{line-height:1.5}
@@ -577,6 +576,18 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:max(16px,
 .outlook-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px 0 0;margin-top:12px;border:0;border-top:1px solid var(--line);background:none;text-align:left;color:var(--ink);min-height:44px;font-size:14px}
 .outlook-entry>span:first-child{min-width:0}.outlook-entry strong{display:block;font-weight:500}.outlook-entry small{display:block;color:var(--muted);font-size:12px;line-height:1.4;margin-top:3px}.outlook-entry-right{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums;white-space:nowrap}.outlook-entry svg{flex:none;width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.5;color:var(--muted)}.outlook-link{color:var(--accent-ink);min-height:40px;padding:8px 0 0}.outlook-link small{display:inline;margin:0}
 .outlook-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:14px;line-height:1.45;padding:9px 0}.outlook-row span{min-width:0;color:var(--muted)}.outlook-row strong{font-weight:500;flex:none;font-variant-numeric:tabular-nums}.outlook-context{padding:2px 0 10px}.outlook-result{display:grid;gap:5px;margin-bottom:12px}.outlook-result>span,.outlook-result>small{font-size:13px;color:var(--muted)}.outlook-result>strong{font:400 clamp(32px,9vw,44px)/1.15 var(--display);letter-spacing:-.025em;font-variant-numeric:tabular-nums}.outlook-preview{margin:18px 0;padding:14px 0;border-block:1px solid var(--line)}.outlook-change{border-top:1px solid var(--line);margin-top:6px}.outlook-reference{border-top:1px solid var(--line);margin-top:12px;padding-top:14px;display:grid;gap:5px}.outlook-reference>span,.outlook-reference small{font-size:13px;color:var(--muted)}.outlook-reference strong{font-size:24px;font-weight:500}.outlook-legacy{margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:12px}.outlook-intro>.btn{margin-top:14px}.outlook-intro>.link{display:block;margin-top:12px}.outlook-editor .acts{margin-top:18px}
+
+.new-tab.consider-gesture{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;position:relative}
+.new-tab.consider-gesture::before{content:"";position:absolute;top:6px;left:calc(50% - 3px);width:6px;height:6px;border-left:1.5px solid currentColor;border-top:1.5px solid currentColor;transform:rotate(45deg);opacity:.65}
+.new-tab.consider-ready::after{content:"";position:absolute;top:5px;right:6px;width:7px;height:7px;border-radius:50%;background:currentColor}
+.new-tab.gesture-active{transform:translateY(-13px) scale(1.03)}
+.add-gesture-hint,.add-options{position:fixed;z-index:45;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 30px var(--shadow)}
+.add-gesture-hint{transform:translateX(-50%);padding:11px 16px;font-size:13px;white-space:nowrap;pointer-events:none}
+.add-gesture-hint.is-ready{background:var(--accent);color:var(--button-ink);border-color:var(--accent)}
+.add-options{width:196px;padding:5px}
+.add-options button{display:block;width:100%;min-height:48px;text-align:left;padding:12px;border:0;border-radius:11px;background:none;color:var(--ink);font:inherit}
+.add-options button:focus-visible,.add-options button:hover{background:var(--accent-soft);color:var(--accent-ink)}
+.consider-list-link{margin-bottom:12px;min-height:44px}
 </style>
 </head>
 <body>
@@ -1233,7 +1244,6 @@ function viewToday(){const t=today(),tot=DATA.todaySpent,m=monthStats(),todays=D
     <div class="metric-value" aria-live="polite">${fig(cumulative?m.spent:tot)}</div>
     <p class="sub cycle-range">${cumulative?esc(m.name):esc(shortDate(t))+" · Today’s total"}</p>${budgetTargetHTML(m,false,true)}
   </section>
-  ${considerHomeHTML()}
   <section class="history today-history" aria-label="Today’s entries">
     <div class="section-head"><h3>Today’s entries</h3><span>${todays.length} ${todays.length===1?"entry":"entries"}</span></div>
     <div class="receipt-stack">
@@ -1330,7 +1340,7 @@ function viewPrefs(){const s=S.settings;
   if(!prefsPage)return settingsHome();
   const titles=`${masthead()}<button type="button" class="settings-back" data-act="prefs-back"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m10 4-4 4 4 4"/></svg>${prefsPage==='erase'?'Data &amp; backup':prefsPage==='planEdit'?'Plans':['categoryEdit','categoryOrder'].includes(prefsPage)?'Categories':'Settings'}</button><h2 class="settings-subtitle">${esc(PREF_PAGES[prefsPage])}</h2>`;
   let content='';
-  if(prefsPage==='features')content=`<section class="sec"><h3><span>Consider</span>${sw('p-consider','considerEnabled','Enable Consider')}</h3><p class="note">Check the impact of a possible purchase and give yourself time to decide. Turning this off hides Consider without deleting its records or changing your expenses.</p></section>`;
+  if(prefsPage==='features')content=`<section class="sec"><h3><span>Consider</span>${sw('p-consider','considerEnabled','Enable Consider')}</h3><p class="note">Check the impact of a possible purchase and give yourself time to decide. Turning this off hides Consider without deleting its records or changing your expenses.</p>${s.considerEnabled?`<p class="note">Tap + to add an expense. Swipe up from + to consider a purchase, or press and hold for both options.</p><button type="button" class="link ink" data-act="consider-open">Open Consider list</button>`:""}</section>`;
   else if(prefsPage==='appearance')content=`<section class="sec appearance-section"><h3><span>Colour &amp; theme</span></h3>
     <p class="note">Choose your accent colour and display mode.</p>
     <div class="palette-grid" role="group" aria-label="Accent colour">${Object.entries(COLOURWAYS).map(([id,p])=>`<button type="button" class="palette-choice" data-act="palette" data-v="${id}" aria-pressed="${s.palette===id}"><span class="palette-dot" style="background:${p.colour}"></span><span>${p.name}</span>${s.palette===id?`<span class="palette-tick" aria-hidden="true">✓</span>`:""}</button>`).join("")}</div>
@@ -1404,7 +1414,7 @@ function render(){
   if(id){const n=$(id);if(n){n.focus({preventScroll:true});try{if(s0!=null)n.setSelectionRange(s0,s1)}catch{}}}
   window.scrollTo(0,y);
   document.querySelectorAll(".tabs a").forEach(l=>{if(l.dataset.tab===view)l.setAttribute("aria-current","page");else l.removeAttribute("aria-current")});
-  const n=DATA.reviewCount,b=$("badge");b.hidden=!n;b.textContent=n}
+  const n=DATA.reviewCount,b=$("badge");b.hidden=!n;b.textContent=n;syncAddButton()}
 let routeTimer=0;
 function route(){const h=location.hash.slice(1),next=VIEWS.includes(h)?h:"today";
   clearTimeout(routeTimer);const main=$("main");
@@ -2093,7 +2103,7 @@ async function saveAdjustment(stop=false){
 }
 
 const ACT={
-  "consider-open":()=>openConsider(),
+  "consider-open":()=>openConsider("list"),
   "prefs-page":el=>openPrefsPage(el.dataset.page),
   "adjustment-open":()=>{adjustmentDraft=null;prefsPage="adjustment";if(view==="prefs"){refreshView();window.scrollTo(0,0)}else location.hash="prefs"},
   "adj-new":()=>startAdjustment(),
@@ -2219,7 +2229,7 @@ $("sheet-root").addEventListener("keydown",e=>{
     else if(!e.shiftKey&&(document.activeElement===last||!$("sheet-root").contains(document.activeElement))){e.preventDefault();first.focus()}}
   if(e.key==="Enter"&&e.target.tagName==="INPUT"&&!e.isComposing){e.preventDefault();if(!sheet?.smart)saveSheet()}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&sheet&&!categoryModal&&!sheet.smart?.saving&&!sheet.considerSaving)closeSheet()});
-document.getElementById("new-tab").addEventListener("click",()=>openSheet(null));
+installAddGesture();
 $("main").addEventListener("change",async e=>{if(e.target.dataset.reviewCat){const entry=await getEntry(e.target.dataset.reviewCat),cat=e.target.value;
   if(!entry||!categories().includes(cat))return;try{const n=await setCategory(entry,cat);await refreshView();toast(`${entry.name}: ${cat}.${n?` Applied to ${n} more.`:""}`)}catch(err){toast("Could not save: "+err.message)}}
   if(e.target.dataset.merge!==undefined)mergeChoice[e.target.dataset.merge]=e.target.value});
@@ -2246,19 +2256,14 @@ function mergeConsiderations(local,incoming){
   const m=new Map(local.map(x=>[x.id,x]));for(const x of incoming)if(!m.has(x.id))m.set(x.id,x);
   const list=[...m.values()];if(!validConsiderations(list))throw Error("Too many or invalid considerations.");return list;
 }
-function considerHomeHTML(){
-  if(!S.settings.considerEnabled)return "";
-  const active=S.considerations.filter(x=>x.status==="waiting"),ready=active.filter(x=>x.until<=Date.now()).length;
-  return `<section class="consider-home"><button class="settings-row" type="button" data-act="consider-open"><span class="settings-icon">${prefsIcon('<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>')}</span><span class="settings-row-text"><strong>Consider a purchase</strong><small>${ready?ready+" ready to reconsider":active.length?active.length+" on hold":"Check the impact before spending"}</small></span><svg class="settings-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button></section>`;
-}
 function considerImpact(amount,m,a){
   const target=Number.isSafeInteger(m.budget)&&m.budget>0?m.budget:null;
   const outlook=a?.kind==="month"&&!a.complete?a.outlook:null;
   const reference=outlook!==null?Math.floor((outlook-m.everyday)/Math.max(1,m.daysLeft)):target!==null?Math.floor((target-m.everyday)/Math.max(1,m.daysLeft)):null;
   return {target,outlook,reference,days:reference>0?amount/reference:null,after:outlook!==null?outlook-m.everyday-amount:target!==null?target-m.everyday-amount:null};
 }
-function considerImpactHTML(amount){
-  const m=monthStats(),a=adjustmentVisible(m),v=considerImpact(amount,m,a);
+function considerImpactHTML(amount,m,a){
+  const v=considerImpact(amount,m,a);
   const row=(label,value)=>`<div class="line"><span>${label}</span><strong>${value}</strong></div>`;
   const left=v.after===null?"No target set":v.after<0?money(-v.after)+" above":money(v.after)+" left";
   return `<div class="consider-impact">${row("Everyday spending after purchase",money(m.everyday+amount))}${row(v.outlook!==null?"Rest of month outlook": "Monthly target",left)}${v.days!==null?row("Equivalent daily references",v.days.toFixed(1)+" days"):""}<p class="note">Illustration for an extra everyday purchase today. Not an affordability check; does not include unrecorded bills or income. Your saved target stays unchanged.</p></div>`;
@@ -2269,7 +2274,7 @@ function considerWaitOptions(amount){
   const options=[[12,"12 hours"],[24,"24 hours"],[48,"48 hours"],[168,"7 days"],[336,"14 days"],[0,"Until next financial month"]];
   return options.map(([v,l])=>`<option value="${v}" ${v===recommended?"selected":""}>${l}${v===recommended?" · Suggested":""}</option>`).join("");
 }
-function openConsider(){
+function openConsider(mode="new"){
   if(!S.settings.considerEnabled||!dbReady||loading||sheet||considerDialog||eraseBusy||categoryBusy)return;
   const d=document.createElement("dialog");d.className="consider-dialog";d.setAttribute("aria-label","Consider a purchase");
   document.body.appendChild(d);considerDialog=d;renderConsiderList();
@@ -2277,7 +2282,7 @@ function openConsider(){
   d.addEventListener("cancel",e=>{if(considerBusy)e.preventDefault()});
   d.addEventListener("click",handleConsiderClick);
   d.addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="consider-form")previewConsider()});
-  d.showModal();
+  d.showModal();if(mode==="new")renderConsiderInput();
 }
 function considerFrame(title,body){return `<div class="consider-heading"><h3>${title}</h3><button type="button" class="link ink" data-consider="close">Close</button></div>${body}`}
 function renderConsiderList(){
@@ -2289,7 +2294,8 @@ function renderConsiderList(){
 }
 function renderConsiderInput(edit=false){
   if(!edit)considerDraft=null;
-  considerDialog.innerHTML=considerFrame("Thinking of buying?",`<form id="consider-form"><label class="fld"><span>What is it?</span><input class="in" id="consider-name" required maxlength="40" placeholder="e.g. A new game"></label><label class="fld"><span>Amount · ${esc(S.settings.currency)}</span><input class="in" id="consider-amount" required inputmode="decimal" placeholder="0"></label><p class="err" id="consider-error" role="status"></p><button class="btn consider-primary" type="submit">See the impact</button></form>`);
+  const pending=S.considerations.filter(x=>x.status==="waiting").length;
+  considerDialog.innerHTML=considerFrame("Thinking of buying?",`<button type="button" class="link ink consider-list-link" data-consider="list">Consider list${pending?" · "+pending+" on hold":""}</button><form id="consider-form"><label class="fld"><span>What is it?</span><input class="in" id="consider-name" required maxlength="40" placeholder="e.g. A new game"></label><label class="fld"><span>Amount · ${esc(S.settings.currency)}</span><input class="in" id="consider-amount" required inputmode="decimal" placeholder="0"></label><p class="err" id="consider-error" role="status"></p><button class="btn consider-primary" type="submit">See the impact</button></form>`);
   if(edit&&considerDraft){$("consider-name").value=considerDraft.name;$("consider-amount").value=plain(considerDraft.amount)}
   $("consider-name").focus();
 }
@@ -2298,11 +2304,13 @@ function previewConsider(){
   const name=$("consider-name").value.trim(),amount=parseMoney($("consider-amount").value);
   if(!name||amount===null){$("consider-error").textContent="Enter a name and an amount above zero.";return}
   considerDraft={name,amount};
-  considerDialog.innerHTML=considerFrame("Before you buy",`<p>${esc(name)}</p><h2>${money(amount)}</h2>${considerImpactHTML(amount)}<label class="fld"><span>Time to reconsider</span><select class="in" id="consider-wait">${considerWaitOptions(amount)}</select></label><button class="btn consider-primary" type="button" data-consider="hold">Consider later</button><button class="consider-secondary" type="button" data-consider="release-new">Let it go</button><button class="consider-secondary" type="button" data-consider="edit">Edit details</button><p class="err" id="consider-error" role="status"></p>`);
+  considerDialog.innerHTML=considerFrame("Before you buy",`<p>${esc(name)}</p><h2>${money(amount)}</h2><div id="consider-impact-slot" aria-live="polite"><p class="note">Checking your budget…</p></div><label class="fld"><span>Time to reconsider</span><select class="in" id="consider-wait">${considerWaitOptions(amount)}</select></label><button class="btn consider-primary" type="button" data-consider="hold">Consider later</button><button class="consider-secondary" type="button" data-consider="release-new">Let it go</button><button class="consider-secondary" type="button" data-consider="edit">Edit details</button><p class="err" id="consider-error" role="status"></p>`);
+  refreshConsiderImpact(amount);
 }
 function considerReview(x){
   const waiting=x.status==="waiting",ready=x.until<=Date.now();
-  considerDialog.innerHTML=considerFrame(esc(x.name),`<h2>${money(x.amount)}</h2>${waiting?considerImpactHTML(x.amount):""}${waiting?`<p class="note">${ready?"The wait is over. You do not have to buy it.":"On hold until "+esc(new Date(x.until).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"}))}</p><button type="button" class="btn consider-primary" data-consider="release" data-id="${x.id}">Let it go</button><button type="button" class="consider-secondary" data-consider="extend" data-id="${x.id}">Hold for another 48 hours</button><button type="button" class="consider-secondary" data-consider="record" data-id="${x.id}">Already bought · Record expense</button>`:`<p class="note">${x.status==="released"?"You chose not to buy it. No expense or saving has been added.":"Purchase recorded. Find the actual transaction in Receipt."}</p>`}<button type="button" class="consider-secondary" data-consider="list">Back to Consider</button><p class="err" id="consider-error" role="status"></p>`);
+  considerDialog.innerHTML=considerFrame(esc(x.name),`<h2>${money(x.amount)}</h2>${waiting?'<div id="consider-impact-slot" aria-live="polite"><p class="note">Checking your budget…</p></div>':""}${waiting?`<p class="note">${ready?"The wait is over. You do not have to buy it.":"On hold until "+esc(new Date(x.until).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"}))}</p><button type="button" class="btn consider-primary" data-consider="release" data-id="${x.id}">Let it go</button><button type="button" class="consider-secondary" data-consider="extend" data-id="${x.id}">Hold for another 48 hours</button><button type="button" class="consider-secondary" data-consider="record" data-id="${x.id}">Already bought · Record expense</button>`:`<p class="note">${x.status==="released"?"You chose not to buy it. No expense or saving has been added.":"Purchase recorded. Find the actual transaction in Receipt."}</p>`}<button type="button" class="consider-secondary" data-consider="list">Back to Consider</button><p class="err" id="consider-error" role="status"></p>`);
+  if(waiting)refreshConsiderImpact(x.amount);
 }
 async function writeConsiderations(next){
   if(!validConsiderations(next))throw Error("Consideration storage limit reached or invalid data.");
@@ -2345,6 +2353,79 @@ async function handleConsiderClick(e){
     await writeConsiderations(next);considerDraft=null;renderConsiderList();
   }catch(err){const error=$("consider-error");if(error)error.textContent="Could not save: "+err.message;else toast("Could not save: "+err.message)}
   finally{considerBusy=false;if(considerDialog)for(const el of considerDialog.querySelectorAll("button"))el.disabled=false}
+}
+
+
+/* Tap keeps the primary expense flow. A deliberate upward swipe is a direct
+   shortcut; long press, keyboard and the Settings link provide alternatives. */
+function syncAddButton(){
+  const b=$("new-tab");if(!b)return;
+  const enabled=Boolean(dbReady&&S.settings.considerEnabled);
+  b.classList.toggle("consider-gesture",enabled);
+  b.classList.toggle("consider-ready",enabled&&S.considerations.some(x=>x.status==="waiting"&&x.until<=Date.now()));
+  b.setAttribute("aria-label",enabled?"New expense. Swipe up for Consider, or hold for options.":"New expense");
+  b.title=enabled?"Tap: Expense · Swipe up: Consider · Hold: Options":"New expense";
+  if(enabled)b.setAttribute("aria-keyshortcuts","ArrowUp Shift+F10");else b.removeAttribute("aria-keyshortcuts");
+  if(!enabled)closeAddOptions();
+}
+let addOptions=null;
+function closeAddOptions(){if(addOptions){addOptions.remove();addOptions=null}}
+function showAddOptions(){
+  if(!S.settings.considerEnabled||!dbReady||sheet||considerDialog||eraseBusy||categoryBusy)return;
+  closeAddOptions();
+  const b=$("new-tab"),r=b.getBoundingClientRect(),menu=document.createElement("div");
+  menu.className="add-options";menu.setAttribute("role","group");menu.setAttribute("aria-label","Add to Ledger");
+  menu.style.left=Math.max(12,Math.min(window.innerWidth-208,r.left+r.width/2-98))+"px";
+  menu.style.bottom=(window.innerHeight-r.top+10)+"px";
+  menu.innerHTML='<button type="button" data-add-option="expense">Expense</button><button type="button" data-add-option="consider">Consider</button><button type="button" data-add-option="list">Consider list</button>';
+  document.body.appendChild(menu);addOptions=menu;
+  menu.addEventListener("click",e=>{const a=e.target.closest("[data-add-option]")?.dataset.addOption;if(!a)return;closeAddOptions();if(a==="expense")openSheet(null);else openConsider(a==="list"?"list":"new")});
+  menu.querySelector("button")?.focus({preventScroll:true});
+}
+function addGestureAction(dx,dy,elapsed){
+  if(dy>=44&&dy>Math.abs(dx)*1.15)return "consider";
+  if(Math.abs(dx)>14||Math.abs(dy)>14)return "cancel";
+  return elapsed>=450?"options":"expense";
+}
+function installAddGesture(){
+  const b=$("new-tab");let p=null,ignoreClick=false,hint=null,holdTimer=0;
+  const clearHint=()=>{clearTimeout(holdTimer);hint?.remove();hint=null;b.classList.remove("gesture-active")};
+  function paint(label,active){
+    if(!hint){hint=document.createElement("div");hint.className="add-gesture-hint";hint.setAttribute("aria-hidden","true");document.body.appendChild(hint)}
+    const r=b.getBoundingClientRect();hint.style.left=(r.left+r.width/2)+"px";hint.style.bottom=(window.innerHeight-r.top+12)+"px";hint.textContent=label;hint.classList.toggle("is-ready",active);
+  }
+  b.addEventListener("pointerdown",e=>{
+    if(!e.isPrimary||e.button!==0||!S.settings.considerEnabled||!dbReady||sheet||considerDialog)return;
+    ignoreClick=false;closeAddOptions();p={id:e.pointerId,x:e.clientX,y:e.clientY,time:performance.now()};b.setPointerCapture?.(e.pointerId);
+    holdTimer=setTimeout(()=>{if(p)paint("Release for options",false)},450);
+  });
+  b.addEventListener("pointermove",e=>{
+    if(!p||p.id!==e.pointerId)return;const dx=e.clientX-p.x,dy=p.y-e.clientY;
+    if(Math.abs(dx)>14||Math.abs(dy)>14)clearTimeout(holdTimer);
+    if(dy>12&&dy>Math.abs(dx)){const ready=addGestureAction(dx,dy,0)==="consider";paint(ready?"Release for Consider":"Swipe up for Consider",ready);b.classList.add("gesture-active")}else if(hint){hint.remove();hint=null;b.classList.remove("gesture-active")}
+  });
+  b.addEventListener("pointerup",e=>{
+    if(!p||p.id!==e.pointerId)return;const a=addGestureAction(e.clientX-p.x,p.y-e.clientY,performance.now()-p.time);p=null;clearHint();
+    if(a==="expense")return;ignoreClick=true;e.preventDefault();
+    if(a==="consider")openConsider("new");else if(a==="options")showAddOptions();
+  });
+  const cancel=e=>{if(p&&p.id===e.pointerId){p=null;ignoreClick=true;clearHint()}};
+  b.addEventListener("pointercancel",cancel);b.addEventListener("lostpointercapture",cancel);
+  b.addEventListener("click",e=>{if(ignoreClick&&e.detail!==0){ignoreClick=false;e.preventDefault();return}ignoreClick=false;if(addOptions){closeAddOptions();return}if(!considerDialog)openSheet(null)});
+  b.addEventListener("contextmenu",e=>{if(!S.settings.considerEnabled)return;e.preventDefault();if(p)return;showAddOptions()});
+  b.addEventListener("keydown",e=>{if(!S.settings.considerEnabled)return;if(e.key==="ArrowUp"){e.preventDefault();closeAddOptions();openConsider("new")}else if(e.key==="ContextMenu"||e.key==="F10"&&e.shiftKey){e.preventDefault();showAddOptions()}});
+  document.addEventListener("pointerdown",e=>{if(addOptions&&!addOptions.contains(e.target)&&!b.contains(e.target))closeAddOptions()});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&addOptions){closeAddOptions();b.focus({preventScroll:true})}});
+  window.addEventListener("resize",closeAddOptions);window.addEventListener("hashchange",closeAddOptions);
+}
+async function refreshConsiderImpact(amount){
+  const slot=$("consider-impact-slot");if(!slot)return;
+  try{
+    const ref=today(),bounds=cycleBounds(ref),summary=await dbSummary(bounds.first,bounds.last);
+    const m={...monthStats(ref),everyday:budgetSpent(summary)};
+    const a=currentAdjustment(ref);
+    if(slot.isConnected)slot.innerHTML=considerImpactHTML(amount,m,a);
+  }catch(err){if(slot.isConnected)slot.textContent="Budget unavailable. You can still save this consideration."}
 }
 
 // Open the database before showing or changing records; never display a false zero balance.
