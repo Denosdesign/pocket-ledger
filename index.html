@@ -1356,7 +1356,8 @@ function smartSuggestionsHTML(s){
   if(!s||s.id||s.considerId||s.type!=="purchase"||s.smartPicked===norm(s.name))return "";
   const rows=smartSuggestions(s.name,s.suggestionHistory||[],s.planId);
   if(!rows.length)return "";
-  return `<div class="smart-suggestion-label">${s.name.trim()?"Suggestions":"Frequently used"}</div><div class="smart-suggestion-list">${rows.map(r=>`<div class="smart-suggestion-row"><button type="button" class="smart-suggestion-name" data-sact="smart-name" data-label="${esc(r.name)}">${esc(r.name)}${r.prediction?.cat?`<small>${esc(r.prediction.cat)}</small>`:""}</button>${r.repeat!==null?`<button type="button" class="smart-suggestion-amount" data-sact="smart-repeat" data-label="${esc(r.name)}" data-amount="${r.repeat}" aria-label="${esc("Use "+r.name+" and "+money(r.repeat))}">${esc(money(r.repeat))}</button>`:""}</div>`).join("")}</div>`;
+  if(!s.name.trim())return `<div class="recent" aria-label="Frequently used expenses">${rows.map(r=>`<button type="button" data-sact="smart-name" data-label="${esc(r.name)}">${esc(r.name)}</button>`).join("")}</div>`;
+  return `<div class="smart-suggestion-label">Suggestions</div><div class="smart-suggestion-list">${rows.map(r=>`<div class="smart-suggestion-row"><button type="button" class="smart-suggestion-name" data-sact="smart-name" data-label="${esc(r.name)}">${esc(r.name)}${r.prediction?.cat?`<small>${esc(r.prediction.cat)}</small>`:""}</button>${r.repeat!==null?`<button type="button" class="smart-suggestion-amount" data-sact="smart-repeat" data-label="${esc(r.name)}" data-amount="${r.repeat}" aria-label="${esc("Use "+r.name+" and "+money(r.repeat))}">${esc(money(r.repeat))}</button>`:""}</div>`).join("")}</div>`;
 }
 
 function smartCategoryHint(s){
