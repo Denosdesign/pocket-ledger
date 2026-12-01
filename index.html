@@ -849,7 +849,7 @@ const validDate=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&ymd(toDat
 const find=id=>visible.get(id);
 const spendIn=(from,to)=>from===today()&&to===today()?DATA.todaySpent:DATA.month.spent;
 const byNewest=(a,b)=>b.date.localeCompare(a.date)||b.created.localeCompare(a.created);
-const needsReview=e=>e.type==="purchase"&&["none","review","proposal"].includes(e.status);
+const needsReview=e=>e.type==="purchase"&&["none","review","proposal","pending"].includes(e.status);
 const needsAttention=e=>needsReview(e)||(e.type==="purchase"&&e.status==="ai");
 const aiReady=()=>S.settings.ai&&S.settings.key&&S.settings.model;
 /* Financial month boundaries are anchored to calendar months. 29–31 use the
@@ -1013,17 +1013,17 @@ async function refreshView({preservePage=false}={}){
     const m=cycleBounds(),t=today();let result={},records=[];
     if(view==="today"){
       const [monthly,daily,todayRows,recent,reviewCount]=await Promise.all([
-        dbSummary(m.first,m.last),dbSummary(t,t),dbRange({from:t,to:t}),dbRange({from:addDays(t,-60),to:t,limit:1500}),dbCountStatuses(["none","review","proposal","ai"])]);
+        dbSummary(m.first,m.last),dbSummary(t,t),dbRange({from:t,to:t}),dbRange({from:addDays(t,-60),to:t,limit:1500}),dbCountStatuses(["none","review","proposal","ai","pending"])]);
       result={month:monthly,todaySpent:daily.spent,todayEntries:todayRows.entries,recent:recent.entries,reviewCount};
       records=result.todayEntries
     }else if(view==="overview"){
       const [monthly,analytics]=await Promise.all([dbSummary(m.first,m.last),overviewAnalytics(m,t)]);result={month:monthly,overview:monthly,analytics};records=[]
     }else if(view==="review"){
-      const [rows,latestReview]=await Promise.all([dbByStatuses(["none","review","proposal","ai"]),loadSmartReview(t)]);
+      const [rows,latestReview]=await Promise.all([dbByStatuses(["none","review","proposal","ai","pending"]),loadSmartReview(t)]);
       result={review:rows,reviewCount:rows.length,latestReview};records=rows
     }else if(view==="receipt"){
       const {from,to}=receiptBounds();if(from>to)throw new Error("The start date must be before the end date.");
-      const [summary,pageRows,reviews]=await Promise.all([dbSummary(from,to),dbRange({from,to,limit:RECEIPT_PAGE_SIZE,after:receiptAfter,filter:receiptFilter}),dbCountStatuses(["none","review","proposal","ai"])]);
+      const [summary,pageRows,reviews]=await Promise.all([dbSummary(from,to),dbRange({from,to,limit:RECEIPT_PAGE_SIZE,after:receiptAfter,filter:receiptFilter}),dbCountStatuses(["none","review","proposal","ai","pending"])]);
       result={receipt:pageRows.entries,receiptSummary:summary,receiptNext:pageRows.nextKey,receiptMore:pageRows.more,receiptPage:receiptTrail.length+1,reviewCount:reviews};
       records=result.receipt
     }else if(view==='prefs'&&['plans','planEdit'].includes(prefsPage)){result={planSummary:await dbSummary('0000-01-01',t,true)};records=[]}else{records=[]}
@@ -1185,18 +1185,21 @@ function aiCategoryContext(label,rows){
 function aiCategorySignature(examples){return JSON.stringify(["category-v4",S.settings.model,Boolean(S.settings.deny),Boolean(S.settings.suggestNew),octopusCategory(),[...categories()].sort()])}
 
 function validateCategoryBatch(j,items){
-  if(!j||!Array.isArray(j.results))throw Error("Invalid classification response");
-  const result=new Map(),allowed=categories(),byId=new Map(items.map(x=>[x.id,x])),seen=new Set();
-  for(const r of j.results){
-    if(!r||!byId.has(r.id))continue;
-    if(seen.has(r.id)){result.delete(r.id);continue}seen.add(r.id);
-    const item=byId.get(r.id),matches=new Set(Array.isArray(r.related_ids)?r.related_ids.filter(x=>typeof x==="string"):[]);
-    const related=(item.examples||[]).filter(x=>matches.has(x.id)&&norm(x.name)!==norm(item.label)).map(x=>x.name);
-    const cat=allowed.find(c=>c===r.category),candidate=S.settings.suggestNew&&typeof r.new_category==="string"?cleanCategory(r.new_category):"";
-    if(cat)result.set(r.id,{category:cat,review:false,related});
-    else if(r.category==="Review"){
+  const rows=Array.isArray(j?.results)?j.results:items.length===1&&typeof j?.category==="string"?[{...j,id:items[0].id}]:null;
+  if(!rows)throw Error("Invalid classification response");
+  const result=new Map(),allowed=categories(),byId=new Map(items.map(x=>[String(x.id),x])),seen=new Set();
+  for(const r of rows){
+    if(!r||typeof r!=="object"||!["string","number"].includes(typeof r.id))continue;
+    const id=String(r.id).trim();if(!byId.has(id))continue;
+    if(seen.has(id)){result.delete(id);continue}seen.add(id);
+    const item=byId.get(id),matches=new Set(Array.isArray(r.related_ids)?r.related_ids.filter(x=>["string","number"].includes(typeof x)).map(x=>String(x).trim()):[]);
+    const related=(item.examples||[]).filter(x=>matches.has(String(x.id))&&norm(x.name)!==norm(item.label)).map(x=>x.name);
+    const cat=typeof r.category==="string"?allowed.find(c=>c===r.category.trim())||allowed.find(c=>norm(c)===norm(r.category)):null;
+    const candidate=S.settings.suggestNew&&typeof r.new_category==="string"?cleanCategory(r.new_category):"";
+    if(cat)result.set(id,{category:cat,review:false,related});
+    else if(typeof r.category==="string"&&norm(r.category)==="review"){
       const similar=candidate?relatedCategories(candidate):[];
-      result.set(r.id,candidate&&candidate.length>=2&&!similar.length?{category:null,review:true,newCategory:candidate,related}:{category:null,review:true,similar,related});
+      result.set(id,candidate&&candidate.length>=2&&!similar.length?{category:null,review:true,newCategory:candidate,related}:{category:null,review:true,similar,related})
     }
   }
   return result
@@ -1240,6 +1243,7 @@ async function runAIBatch(ids){
       if(!aiReady())break;
       const chunk=uncached.slice(i,i+15),items=chunk.map((job,n)=>({id:String(n+1),label:job.label,examples:job.examples}));
       let results;try{results=await classifyBatch(items)}catch(err){failure=err.message;break}
+      if(results.size<chunk.length)failure="Some categories could not be read from the AI reply. Unresolved entries remain in Review.";
       for(let n=0;n<chunk.length;n++){
         const job=chunk[n],r=results.get(String(n+1));
         if(!r||job.signature!==aiCategorySignature(job.examples))continue;
@@ -1269,7 +1273,7 @@ async function runAIBatch(ids){
     });
     S.ai.lastError=failure;await persist();
   }catch(err){S.ai.lastError=err.message;await persist().catch(()=>{})}
-  finally{for(const id of ids)aiPending.delete(id);await refreshView()}
+  finally{for(const id of ids)aiPending.delete(id);await refreshView({preservePage:true})}
 }
 /* UI state */
 let view="today",homeMetric="month",draft={name:"",amt:"",date:today(),unknown:false},capErr="",receiptFilter="all";
@@ -1290,9 +1294,12 @@ function foot(){const p=[];
   if(hasExamples())p.push(`Showing example entries. <button class="link" data-act="clear-examples">Clear them</button>`);
   return p.length?`<p class="foot">${p.join("<br>")}</p>`:""}
 function metaOf(e){
-  if(e.type==="unknown")return"Name unknown";if(e.type==="adjustment")return"Adjustment";if(e.type==="repayment")return"Repayment";
-  if(e.status==="pending")return"Sorting…";if(e.status==="proposal")return`<span class="meta warn">New category suggested</span>`;if(needsReview(e))return`<span class="meta warn">Needs category</span>`;
-  return e.category?esc(e.category)+(e.status==="ai"?" · Suggested":""):""}
+  if(e.type==="unknown")return "Name unknown";if(e.type==="adjustment")return "Adjustment";if(e.type==="repayment")return "Repayment";
+  if(e.category&&categories().includes(e.category))return esc(e.category)+(e.status==="ai"?" · Suggested":"");
+  if(e.status==="proposal"&&e.suggestedCategory)return `<span class="meta warn">${esc(e.suggestedCategory)} · New category suggested</span>`;
+  if(aiPending.has(e.id))return "Sorting…";
+  return `<span class="meta warn">Needs category</span>`
+}
 function rowHTML(e){const plan=planById(e.planId),m=metaOf(e),detail=[m,plan?esc(plan.name):''].filter(Boolean).join(' · ');
   return `<button type="button" class="row ledger-row ${e.type}" data-act="edit" data-id="${e.id}"><span class="ledger-description"><span class="nm">${esc(e.name)}</span>${detail?`<span class="meta">${detail}</span>`:''}</span><span class="v">${money(e.amount)}</span></button>`}
 function cleanAliasLinks(value){
@@ -1413,12 +1420,12 @@ function viewReceipt(){const t=today(),periodOptions=[
   const days=new Map();for(const e of list){if(!days.has(e.date))days.set(e.date,[]);days.get(e.date).push(e)}
   const f=(k,l)=>`<button class="link" data-act="filter" data-f="${k}" aria-pressed="${receiptFilter===k}">${l}</button>`;
   return `${masthead()}
-  <div class="receipt-heading"><h2>Receipt</h2><div class="receipt-heading-tools">${S.settings.considerEnabled?receiptReviewLink():""}<button type="button" class="receipt-ask" data-act="ask-toggle" aria-expanded="${askOpen}" aria-controls="ledger-ask-panel">${aiMark}<span>${askOpen?"Close":"Ask"}</span></button></div></div>
+  <div class="receipt-heading"><h2>Receipt</h2><div class="receipt-heading-tools">${S.settings.considerEnabled||DATA.reviewCount?receiptReviewLink():""}<button type="button" class="receipt-ask" data-act="ask-toggle" aria-expanded="${askOpen}" aria-controls="ledger-ask-panel">${aiMark}<span>${askOpen?"Close":"Ask"}</span></button></div></div>
   ${askOpen?askHTML():""}
   <section class="receipt-period" aria-label="Selected period"><div class="period-tools"><label class="sr" for="period-select">Date range</label><select class="in sm" id="period-select" data-period="1">${periodOptions.map(([v,n])=>`<option value="${v}" ${receiptPeriod===v?"selected":""}>${n}</option>`).join("")}</select><svg class="period-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></div>
   ${receiptPeriod==="custom"?`<div class="period-custom"><label class="fld"><span>From</span><input class="in sm" type="date" data-range="from" value="${receiptFrom}"></label><label class="fld"><span>To</span><input class="in sm" type="date" data-range="to" value="${receiptTo}"></label></div>`:""}
   <div class="receipt-period-main"><strong class="receipt-amount">${money(summary.spent)}</strong><div class="receipt-period-detail"><span>${receiptPeriod==="all"?"All time":esc(shortDate(from)+(from.slice(0,4)!==to.slice(0,4)?" "+from.slice(0,4):"")+" – "+shortDate(to)+" "+to.slice(0,4))}</span><span>${summary.count} spending ${summary.count===1?"entry":"entries"}</span></div></div><div class="receipt-period-actions"><button type="button" class="link" data-act="export-csv" aria-label="Export selected period as CSV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg> Export CSV</button><button type="button" class="link" data-act="new" data-preset="past">+ Add past entry</button></div></section>
-  <div class="filters">${f("all","All")}${f("review","To review")}${f("other","Other types")}
+  <div class="filters">${f("all","All")}${f("review","To review")}${f("other","Other types")}${receiptFilter==="review"&&aiReady()&&list.some(e=>e.type==="purchase"&&["none","pending"].includes(e.status)&&!aiPending.has(e.id))?`<button type="button" class="link ink" data-act="receipt-ai">Ask AI</button>`:""}
   </div>
   ${days.size?[...days].map(([d,es])=>{const dd=toDate(d),tot=es.reduce((a,e)=>SPEND.has(e.type)?a+e.amount:a,0);
     return `<section class="day"><div class="d"><b>${dd.getDate()}</b>${MONTHS[dd.getMonth()]}<br>${d===t?"Today":WD[dd.getDay()]}</div>
@@ -1431,7 +1438,7 @@ function viewReceipt(){const t=today(),periodOptions=[
 
 function viewReview(){const pend=DATA.review.filter(needsReview),aiList=DATA.review.filter(e=>e.type==="purchase"&&e.status==="ai");
   const opts=e=>`<div class="review-chooser"><label class="sr" for="cat-${e.id}">Category for ${esc(e.name)}</label><select class="in sm" id="cat-${e.id}" data-review-cat="${e.id}"><option value="">Choose category</option>${categories().map(c=>`<option value="${esc(c)}" ${e.category===c?"selected":""}>${esc(c)}</option>`).join("")}</select></div>${e.status==="proposal"&&e.suggestedCategory?`<div class="category-proposal"><span>Suggested: <strong>${esc(e.suggestedCategory)}</strong></span><button class="link ink" type="button" data-act="accept-proposal" data-id="${e.id}">Review &amp; add</button></div>`:""}`;
-  const noneCount=pend.filter(e=>e.status==="none").length;
+  const noneCount=pend.filter(e=>["none","pending"].includes(e.status)&&!aiPending.has(e.id)).length;
   return `${masthead()}
   ${S.settings.considerEnabled?`<a class="review-back" href="#receipt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>Receipt</a>`:""}<h2>Review</h2><p class="sub">Optional. Nothing here blocks logging.</p>
   <section class="sec"><h3><span>Categories</span>${aiReady()&&noneCount?`<button class="link ink" data-act="ai-all">Ask AI</button>`:`<span>${pend.length||""}</span>`}</h3>
@@ -1599,7 +1606,7 @@ async function saveCapture(){
   try{await dbPut(e)}catch(err){capErr="Could not save. "+err.message;render();return}
   draft={name:"",amt:"",date:today(),unknown:false};capErr="";await refreshView();
   toast(savedMsg(e),async()=>{try{await removeEntry(e.id)}catch(err){toast("Undo failed: "+err.message)}});
-  if(ask&&aiReady())queueAI([e.id]);
+  if(ask&&aiReady()){queueAI([e.id]);render()}
 }
 let sheet=null,sheetReturnFocus=null;
 async function openSheet(id,preset={}){
@@ -1664,7 +1671,7 @@ async function saveSheet(){const s=sheet;if(!s||s.considerSaving||s.saving)retur
     s.saving=false;s.considerSaving=false;s.err="Could not save: "+err.message;renderSheet();return}
   const id=e.id;closeSheet();await refreshView();
   toast(isNew?`${e.name} saved.`:`Updated ${e.name}.`,async()=>{try{if(linked)await undoConsiderPurchase(linked,id);else if(isNew)await dbDelete(id);else await dbPut(old);await refreshView()}catch(err){toast("Undo failed: "+err.message)}});
-  if(ask&&aiReady())queueAI([id])
+  if(ask&&aiReady()){queueAI([id]);render()}
 }
 
 /* Category creation from a receipt or the review queue. */
@@ -1866,7 +1873,7 @@ async function smartSave(){const s=sheet,f=s?.smart;if(!f||f.busy||!f.rows?.leng
   if(sheet===s)closeSheet();
   await refreshView();
   toast(needsAI.length&&aiReady()?rows.length+' expenses saved. Sorting categories…':rows.length+' expenses saved.',async()=>{try{await dbWrite(['entries'],tx=>{const st=tx.objectStore('entries');for(const e of rows)st.delete(e.id)});await refreshView()}catch(e){toast('Undo failed: '+e.message)}});
-  if(needsAI.length&&aiReady())queueAI(needsAI);
+  if(needsAI.length&&aiReady()){queueAI(needsAI);render()}
 }
 
 /* Receipt Ask: AI interprets intent, local code performs all read-only calculations. */
@@ -2315,7 +2322,8 @@ const ACT={
   "category-save":()=>saveCategoryEdit(),
   "accept-proposal":async el=>{const e=await getEntry(el.dataset.id);if(!e?.suggestedCategory)return;showCategoryModal(e.id);categoryModal.name=e.suggestedCategory;renderCategoryModal()},
   "ai-confirm-all":async()=>{const l=DATA.review.filter(e=>e.type==="purchase"&&e.status==="ai");try{for(const e of l)await setCategory(e,e.category);await refreshView();toast(`Kept ${l.length}.`)}catch(err){toast("Could not confirm categories: "+err.message)}},
-  "ai-all":async()=>{const l=DATA.review.filter(e=>e.type==="purchase"&&e.status==="none");queueAI(l.map(e=>e.id))},
+  "ai-all":async()=>{const l=DATA.review.filter(e=>e.type==="purchase"&&["none","pending"].includes(e.status));queueAI(l.map(e=>e.id));render()},
+  "receipt-ai":async()=>{const {from,to}=receiptBounds();try{const rows=(await dbByStatuses(["none","pending"])).filter(e=>e.type==="purchase"&&e.date>=from&&e.date<=to);queueAI(rows.map(e=>e.id));render()}catch(err){toast("Could not load categories: "+err.message)}},
   "clear-examples":async()=>{try{const rows=await dbAll();await dbWrite(["entries"],tx=>{for(const e of rows)if(e.example)tx.objectStore("entries").delete(e.id)});await refreshView();toast("Examples cleared.")}catch(err){toast("Could not clear examples: "+err.message)}},
   "toggle-key":()=>{showKey=!showKey;render()},
   "remove-key":()=>{S.settings.key="";S.settings.ai=false;testMsg="";persist();render();toast("Key removed.")},
