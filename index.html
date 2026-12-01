@@ -69,6 +69,16 @@ textarea.in{font-size:12px;height:120px;resize:vertical}
 .fld>span:first-child{display:block;font-size:12px;color:var(--muted)}
 .recent{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:14px}
 .recent button{border:0;background:none;padding:4px 0;font-size:14px;color:var(--muted)}
+.smart-suggestion-label{font-size:11px;color:var(--muted);margin:8px 0 2px}
+.smart-suggestion-list{display:grid;gap:0}
+.smart-suggestion-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.smart-suggestion-name,.smart-suggestion-amount{font:inherit;border:0;background:none;color:var(--ink);min-height:44px}
+.smart-suggestion-name{flex:1;min-width:0;text-align:left;padding:5px 0;font-size:14px;overflow-wrap:anywhere}
+.smart-suggestion-name small{display:block;font-size:11px;color:var(--muted)}
+.smart-suggestion-amount{flex-shrink:0;color:var(--accent-ink);padding:5px 8px;font-size:13px}
+.smart-category-hint{display:flex;align-items:center;gap:8px;min-width:0;font-size:12px;color:var(--muted);margin-top:4px}
+.smart-category-hint:empty{display:none}
+.smart-category-hint button{min-height:34px;font-size:13px}
 .acts{display:flex;align-items:center;flex-wrap:wrap;gap:4px 20px;margin-top:18px}
 .link{position:relative;border:0;background:none;padding:8px 0;font-size:14px;color:var(--muted);text-decoration:none;overflow:hidden}
 .link.ink,.link[aria-pressed="true"]{color:var(--ink)}
@@ -1232,6 +1242,91 @@ function metaOf(e){
   return e.category?esc(e.category)+(e.status==="ai"?" · Suggested":""):""}
 function rowHTML(e){const plan=planById(e.planId),m=metaOf(e),detail=[m,plan?esc(plan.name):''].filter(Boolean).join(' · ');
   return `<button type="button" class="row ledger-row ${e.type}" data-act="edit" data-id="${e.id}"><span class="ledger-description"><span class="nm">${esc(e.name)}</span>${detail?`<span class="meta">${detail}</span>`:''}</span><span class="v">${money(e.amount)}</span></button>`}
+function smartMerchant(name){
+  const k=norm(name),groups=[
+    ["mcd","mcdonalds","mcdonald","麥當勞","m記"],["parknshop","park n shop","百佳"],["wellcome","惠康"],["mannings","萬寧"],["watsons","屈臣氏"],["muji","無印良品"],["7-eleven","7-11","711","seven eleven"],["circle k","ok便利店"],["tamjai samgor","譚仔三哥"],["tamjai","譚仔"],["octopus","八達通"],["gu"],["uniqlo","優衣庫"],["disney","迪士尼"],["ikea","宜家"],["starbucks","星巴克"],["kfc"],["大家樂","cafe de coral"],["美心","maxims"],["aeon"],["759"],["daiso"],["hktvmall"],["amazon"],["apple"],["google"],["taobao","淘寶"],["paypal"],["uber"],["mtr","港鐵"],["zara"],["h&m"],["cos"],["citysuper"],["market place"],["toysrus"],["吉野家","yoshinoya"],["pacific coffee"],["fortress","豐澤"]
+  ];
+  let best=null;
+  for(const aliases of groups)for(const alias of aliases){
+    const a=norm(alias);
+    if(k===a||k.startsWith(a+" ")||(/[\u3400-\u9fff]$/.test(a)&&k.startsWith(a))){
+      if(!best||a.length>best.length)best={key:aliases[0],detail:k.slice(a.length).trim(),length:a.length};
+    }
+  }
+  return best;
+}
+
+function smartClassification(name,rows=[]){
+  const k=norm(name),valid=c=>categories().includes(c),merchant=smartMerchant(k);
+  if(!k)return null;
+  if(octopusLabelKind(name))return octopusCategory()?{cat:octopusCategory(),level:"known"}:{level:"review"};
+  const approved=rows.filter(e=>e.type==="purchase"&&e.status==="approved"&&valid(e.category));
+  const exact=[...new Set(approved.filter(e=>norm(e.name)===k).map(e=>e.category))];
+  if(exact.length>1)return {level:"review"};
+  const remembered=valid(S.dict[k])?S.dict[k]:null;
+  if(exact.length&&remembered&&exact[0]!==remembered)return {level:"review"};
+  if(!AMBIGUOUS.has(k)&&(exact.length||remembered))return {cat:exact[0]||remembered,level:"known"};
+  if(!merchant)return null;
+  const same=approved.filter(e=>smartMerchant(e.name)?.key===merchant.key);
+  const equivalent=[...new Set(same.filter(e=>smartMerchant(e.name)?.detail===merchant.detail).map(e=>e.category))];
+  if(equivalent.length>1)return {level:"review"};
+  if(equivalent.length===1)return {cat:equivalent[0],level:"suggested"};
+  const detail=merchant.detail.replace(/\s*x\s*\d+$/i,"").trim();
+  const hints=[
+    [/^(?:早餐|午餐|晚餐|早飯|午飯|晚飯|早餐套餐|breakfast|lunch|dinner|coffee|ice cream|mcflurry|雪糕)$/i,"Food"],
+    [/^(?:止痛藥|維他命|維生素|painkillers?|vitamins?)$/i,"Health"],
+    [/^(?:(?:竹|木|不鏽鋼)?筷子|chopsticks)$/i,"Home"],
+    [/^(?:衛衣|上衣|長褲|短褲|hoodie|t shirt|sweatshirt)$/i,"Clothing"]
+  ];
+  if(detail){for(const [pattern,base] of hints){const cat=builtinCategory(base);if(pattern.test(detail)&&valid(cat))return {cat,level:"suggested"};}return {level:"review"}}
+  const distinct=[...new Set(same.map(e=>e.category))];
+  if(distinct.length===1&&!AMBIGUOUS.has(k))return {cat:distinct[0],level:"suggested"};
+  return {level:"review"};
+}
+
+function smartSuggestions(name,rows=[],planId=""){
+  const q=norm(name),qm=smartMerchant(q),groups=new Map();
+  for(const e of rows){
+    if(e.type!=="purchase")continue;
+    const k=norm(e.name);if(!k)continue;
+    const m=smartMerchant(k),alias=qm&&m&&qm.key===m.key&&(!qm.detail||m.detail.startsWith(qm.detail)||m.detail.includes(qm.detail));
+    const rank=!q?1:k===q?5:k.startsWith(q)?4:alias?3:k.includes(q)?2:0;
+    if(!rank)continue;
+    const g=groups.get(k)||{key:k,name:e.name,rank,count:0,recent:e.date,amounts:new Map()};
+    g.count++;if(e.date>g.recent){g.recent=e.date;g.name=e.name}
+    if((e.planId||"")===(planId||"")&&Number.isSafeInteger(e.amount)&&e.amount>0)g.amounts.set(e.amount,(g.amounts.get(e.amount)||0)+1);
+    groups.set(k,g);
+  }
+  return [...groups.values()].sort((a,b)=>b.rank-a.rank||b.count-a.count||b.recent.localeCompare(a.recent)).slice(0,4).map(g=>{
+    const amounts=[...g.amounts.entries()].sort((a,b)=>b[1]-a[1]);
+    const total=amounts.reduce((a,x)=>a+x[1],0),repeat=amounts[0];
+    return {...g,repeat:repeat&&repeat[1]>=2&&repeat[1]/total>=0.6?repeat[0]:null,prediction:smartClassification(g.name,rows)};
+  });
+}
+
+function smartSuggestionsHTML(s){
+  if(!s||s.id||s.considerId||s.type!=="purchase"||s.smartPicked===norm(s.name))return "";
+  const rows=smartSuggestions(s.name,s.suggestionHistory||[],s.planId);
+  if(!rows.length)return "";
+  return `<div class="smart-suggestion-label">${s.name.trim()?"Suggestions":"Frequently used"}</div><div class="smart-suggestion-list">${rows.map(r=>`<div class="smart-suggestion-row"><button type="button" class="smart-suggestion-name" data-sact="smart-name" data-label="${esc(r.name)}">${esc(r.name)}${r.prediction?.cat?`<small>${esc(r.prediction.cat)}</small>`:""}</button>${r.repeat!==null?`<button type="button" class="smart-suggestion-amount" data-sact="smart-repeat" data-label="${esc(r.name)}" data-amount="${r.repeat}" aria-label="${esc("Use "+r.name+" and "+money(r.repeat))}">${esc(money(r.repeat))}</button>`:""}</div>`).join("")}</div>`;
+}
+
+function smartCategoryHint(s){
+  if(!s||s.id||s.considerId||s.type!=="purchase"||s.category||!norm(s.name))return "";
+  const p=smartClassification(s.name,s.suggestionHistory||[]);
+  if(p?.level==="known")return `<span>Remembered · ${esc(p.cat)}</span>`;
+  if(p?.level==="suggested")return `<span>Suggested</span><button type="button" class="link ink" data-sact="smart-category" data-category="${esc(p.cat)}">${esc(p.cat)}</button>`;
+  if(p?.level==="review")return `<span>Choose a category if this purchase differs from your usual spending.</span>`;
+  return "";
+}
+
+function updateSmartSuggestions(){
+  const s=sheet;if(!s||s.smart)return;
+  const suggestions=$("s-suggestions"),hint=$("s-category-hint");
+  if(suggestions)suggestions.innerHTML=smartSuggestionsHTML(s);
+  if(hint)hint.innerHTML=smartCategoryHint(s);
+}
+
 function recentLabels(){const m=new Map();
   for(const e of DATA.recent){if(e.type!=="purchase")continue;const k=norm(e.name);if(!k)continue;const r=m.get(k);if(r)r.n++;else m.set(k,{label:e.name,n:1})}
   return [...m.values()].sort((a,b)=>b.n-a.n).slice(0,5)}
@@ -1464,7 +1559,12 @@ async function openSheet(id,preset={}){
   sheet={id:e?.id||null,type:e?.type||preset.type||"purchase",name:e?.name||preset.name||"",amt:e?plain(e.amount):preset.amount?plain(preset.amount):"",considerId:preset.considerId||null,date:e?.date||preset.date||today(),category:e?.category||"",planId:e?.planId||preset.planId||"",err:"",armed:false};
   sheetReturnFocus=document.activeElement;
   document.body.classList.add("dialog-open");renderSheet();
-  $("sheet-root").querySelector(".sheet")?.scrollTo(0,0)
+  $("sheet-root").querySelector(".sheet")?.scrollTo(0,0);
+  const opened=sheet;
+  if(!opened.id&&!opened.considerId){
+    opened.suggestionHistory=[];
+    dbRange({from:addDays(today(),-90),to:today(),limit:1500}).then(r=>{if(sheet!==opened)return;opened.suggestionHistory=r.entries;updateSmartSuggestions()}).catch(()=>{});
+  }
 }
 function closeSheet(){document.activeElement?.blur();sheet=null;$("sheet-root").innerHTML="";document.body.classList.remove("dialog-open");
   if(sheetReturnFocus?.isConnected)sheetReturnFocus.focus({preventScroll:true})}
@@ -1481,10 +1581,10 @@ function renderSheet(){if(!sheet){closeSheet();return}if(sheet.smart){renderSmar
     <div class="opts" role="group" aria-label="Type">${types.map(([k,l])=>`<button type="button" data-sact="type" data-v="${k}" aria-pressed="${s.type===k}">${l}</button>`).join("")}</div>
     ${hint?`<p class="note">${hint}</p>`:""}
     <label class="fld"><span>Name</span><input class="in" id="s-name" data-s="name" value="${esc(s.name)}" placeholder="${s.type==="unknown"?"???":s.type==="adjustment"?"e.g. Refund":"Lunch"}" maxlength="40" autocapitalize="words"></label>
-    ${!s.id&&s.type==="purchase"&&recentLabels().length?`<div class="recent">${recentLabels().slice(0,4).map(r=>`<button type="button" data-sact="recent" data-label="${esc(r.label)}">${esc(r.label)}</button>`).join("")}</div>`:""}
+    ${!s.id&&!s.considerId&&s.type==="purchase"?`<div id="s-suggestions">${smartSuggestionsHTML(s)}</div>`:""}
     <div class="two"><label class="fld amt"><span>Amount</span><input class="in" id="s-amt" data-s="amt" value="${esc(s.amt)}" inputmode="${s.type==="adjustment"?"text":"decimal"}" placeholder="0"><span aria-hidden="true">${cur()}</span></label>
     <label class="fld"><span>Date</span><input class="in" type="date" id="s-date" data-s="date" value="${s.date}" max="${t}"></label></div>
-    ${s.type==="purchase"?`<label class="fld"><span>Category</span><select class="in" id="s-cat" data-s="category"><option value="">${s.id?"None":"Sort automatically"}</option>${categories().map(c=>`<option value="${esc(c)}" ${s.category===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label><button type="button" class="link ink" data-sact="custom-category">+ Create a category</button>`:""}
+    ${s.type==="purchase"?`<label class="fld"><span>Category</span><select class="in" id="s-cat" data-s="category"><option value="">${s.id?"None":"Sort automatically"}</option>${categories().map(c=>`<option value="${esc(c)}" ${s.category===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label>${!s.id&&!s.considerId?`<div id="s-category-hint" class="smart-category-hint">${smartCategoryHint(s)}</div>`:""}<button type="button" class="link ink" data-sact="custom-category">+ Create a category</button>`:""}
     ${s.type!=="repayment"?planField(s.planId,'id="s-plan" data-s="planId"'):""}<p class="err" role="status">${esc(s.err)}</p>
     <div class="acts" style="margin-top:24px">${s.id?`<button type="button" class="link warn" data-sact="delete">${s.armed?"Tap again to delete":"Delete"}</button>`:`<button type="button" class="link" data-sact="cancel">Cancel</button>`}<button type="button" class="btn push" data-sact="save">Save</button></div>
   </div></div>`;syncSheetViewport();if(fid&&fid.startsWith("s-"))$(fid)?.focus({preventScroll:true})}
@@ -1499,7 +1599,16 @@ async function saveSheet(){const s=sheet;if(!s||s.considerSaving)return;const al
   if(s.type!=="repayment"&&planById(s.planId))e.planId=s.planId;else delete e.planId;
   let ask=false,chosen=null;
   if(e.type!=="purchase"){e.category=null;e.status="na"}
-  else if(s.category){if(s.category!==prevCat||e.status!=="approved"||norm(prevName)!==norm(name))chosen=s.category}
+  else if(s.category){
+    if(isNew&&s.smartAccepted&&categories().includes(s.category)){e.category=s.category;e.status="approved";delete e.why;delete e.suggestedCategory}
+    else if(s.category!==prevCat||e.status!=="approved"||norm(prevName)!==norm(name))chosen=s.category
+  }
+  else if(isNew&&!s.considerId){
+    const prediction=smartClassification(name,s.suggestionHistory||[]);
+    if(prediction?.level==="known"){e.category=prediction.cat;e.status="approved";delete e.why;delete e.suggestedCategory}
+    else if(prediction){e.category=null;e.status=aiReady()?"none":"review";e.why="Choose category for this purchase";ask=aiReady()}
+    else ask=categorize(e)
+  }
   else if(isNew||prevType!=="purchase"||norm(prevName)!==norm(name))ask=categorize(e);
   else if(prevCat){e.category=null;e.status="none"}
   const linked=s.considerId?S.considerations.find(x=>x.id===s.considerId&&x.status==="waiting"):null;
@@ -2225,13 +2334,22 @@ $("sheet-root").addEventListener("click",async e=>{
   if(sheet.smart){const f=sheet.smart;if(a==="smart-close"&&!f.saving){closeSheet()}else if(a==="smart-back"&&!f.busy){document.activeElement?.blur();sheet.smartDraft=f;delete sheet.smart;renderSheet()}else if(a==="smart-edit-text"&&!f.busy){f.stage="input";f.error="";renderSmartSheet()}else if(a==="smart-parse")smartParse(false);else if(a==="smart-ai")smartParse(true);else if(a==="smart-save")smartSave();else if(a==="smart-remove"&&!f.busy){f.rows.splice(Number(el.dataset.i),1);f.invalid=null;if(!f.rows.length)f.stage="input";renderSmartSheet()}return}
   if(a==="type"){sheet.type=el.dataset.v;sheet.err="";renderSheet()}
   else if(a==="recent"){sheet.name=el.dataset.label;renderSheet();$("s-amt")?.focus()}
+  else if(a==="smart-name"||a==="smart-repeat"){
+    sheet.name=el.dataset.label;sheet.smartPicked=norm(sheet.name);
+    if(sheet.smartAccepted){sheet.category="";sheet.smartAccepted=false}
+    if(a==="smart-repeat"){const n=Number(el.dataset.amount);if(Number.isSafeInteger(n)&&n>0)sheet.amt=plain(n)}
+    renderSheet();$("s-amt")?.focus()
+  }
+  else if(a==="smart-category"){
+    if(categories().includes(el.dataset.category)){sheet.category=el.dataset.category;sheet.smartAccepted=true;const select=$("s-cat");if(select)select.value=sheet.category;updateSmartSuggestions()}
+  }
   else if(a==="custom-category")showCategoryModal();
   else if(a==="cancel")closeSheet();
   else if(a==="save")saveSheet();
   else if(a==="delete"){if(!sheet.armed){sheet.armed=true;renderSheet();return}const e0=await getEntry(sheet.id);try{await dbDelete(sheet.id);closeSheet();await refreshView();
     toast(`Deleted ${e0.name}.`,async()=>{await dbPut(e0);await refreshView()})}catch(err){sheet.err="Delete failed: "+err.message;renderSheet()}}});
-$("sheet-root").addEventListener("input",e=>{const t=e.target,f=sheet?.smart;if(f){if(t.hasAttribute("data-smart-text")){f.text=t.value;f.rows=[];f.error="";t.closest(".sheet")?.querySelector(".capture-error")?.remove()}else if(t.dataset.smartField&&f.rows[Number(t.dataset.smartI)]){f.rows[Number(t.dataset.smartI)][t.dataset.smartField]=t.value;const total=$("smart-capture-total");if(total)total.textContent=money(f.rows.reduce((a,r)=>a+(parseMoney(r.amt)||0),0));const row=f.rows[Number(t.dataset.smartI)],item=t.closest(".capture-entry");if(item){item.querySelector(".capture-entry-label strong").textContent=row.name||"Unnamed expense";item.querySelector(".capture-entry-label small").textContent=captureCategoryLabel(row)+" · "+(validDate(row.date)?(row.date===today()?"Today":shortDate(row.date)):"Choose date");item.querySelector(".capture-entry-price").textContent=money(parseMoney(row.amt)||0)}}return}const k=t.dataset.s;if(k&&sheet){sheet[k]=t.value;sheet.err=""}});
-$("sheet-root").addEventListener("change",e=>{const t=e.target,f=sheet?.smart;if(f&&t.dataset.smartField&&f.rows[Number(t.dataset.smartI)]){f.rows[Number(t.dataset.smartI)][t.dataset.smartField]=t.value;return}const k=t.dataset.s;if(k&&sheet)sheet[k]=t.value});
+$("sheet-root").addEventListener("input",e=>{const t=e.target,f=sheet?.smart;if(f){if(t.hasAttribute("data-smart-text")){f.text=t.value;f.rows=[];f.error="";t.closest(".sheet")?.querySelector(".capture-error")?.remove()}else if(t.dataset.smartField&&f.rows[Number(t.dataset.smartI)]){f.rows[Number(t.dataset.smartI)][t.dataset.smartField]=t.value;const total=$("smart-capture-total");if(total)total.textContent=money(f.rows.reduce((a,r)=>a+(parseMoney(r.amt)||0),0));const row=f.rows[Number(t.dataset.smartI)],item=t.closest(".capture-entry");if(item){item.querySelector(".capture-entry-label strong").textContent=row.name||"Unnamed expense";item.querySelector(".capture-entry-label small").textContent=captureCategoryLabel(row)+" · "+(validDate(row.date)?(row.date===today()?"Today":shortDate(row.date)):"Choose date");item.querySelector(".capture-entry-price").textContent=money(parseMoney(row.amt)||0)}}return}const k=t.dataset.s;if(k&&sheet){sheet[k]=t.value;sheet.err="";if(k==="name"){sheet.smartPicked=null;if(sheet.smartAccepted){sheet.category="";sheet.smartAccepted=false;const select=$("s-cat");if(select)select.value=""}updateSmartSuggestions()}else if(k==="category"){sheet.smartAccepted=false;updateSmartSuggestions()}else if(k==="planId")updateSmartSuggestions()}});
+$("sheet-root").addEventListener("change",e=>{const t=e.target,f=sheet?.smart;if(f&&t.dataset.smartField&&f.rows[Number(t.dataset.smartI)]){f.rows[Number(t.dataset.smartI)][t.dataset.smartField]=t.value;return}const k=t.dataset.s;if(k&&sheet){sheet[k]=t.value;if(k==="category"){sheet.smartAccepted=false;updateSmartSuggestions()}else if(k==="planId")updateSmartSuggestions()}});
 $("sheet-root").addEventListener("keydown",e=>{
   if(categoryModal)return;
   if(e.key==="Tab"&&sheet){const f=[...$("sheet-root").querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary')].filter(x=>x.getClientRects().length);
