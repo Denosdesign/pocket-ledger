@@ -913,14 +913,16 @@ function dbWrite(stores,queue){return new Promise((resolve,reject)=>{
 })}
 const getEntry=async id=>dbRequest(db.transaction("entries","readonly").objectStore("entries").get(id));
 function applyEntryLinkChanges(list,rows,removed=[],now=Date.now()){
-  const byId=new Map(rows.map(e=>[e.id,e])),deleted=new Set(removed);
+  const byId=new Map(rows.map(e=>[e.id,e])),deleted=new Set(removed),claimed=new Set(list.filter(x=>x.status==="purchased"&&!deleted.has(x.entryId)).map(x=>x.entryId));
   return list.map(x=>{
     const id=x.entryId||x.previousEntryId,e=byId.get(id);
     if(x.status==="purchased"&&(deleted.has(id)||e&&e.type!=="purchase")){
       const {entryId,actualAmount,actualName,actualDate,resolved,...rest}=x;
       return {...rest,status:"waiting",previousEntryId:id,updated:now};
     }
-    if(e?.type==="purchase"&&(x.status==="purchased"||x.status==="waiting"&&x.previousEntryId===e.id)){
+    if(e?.type==="purchase"&&(x.status==="purchased"||x.status==="waiting"&&x.previousEntryId===e.id&&!claimed.has(e.id))){
+      claimed.add(e.id);
+      if(x.status==="purchased"&&x.actualAmount===e.amount&&x.actualName===e.name&&x.actualDate===e.date)return x;
       const {previousEntryId,...rest}=x;
       return {...rest,status:"purchased",entryId:e.id,actualAmount:e.amount,actualName:e.name,actualDate:e.date,resolved:x.resolved||now,updated:now};
     }
@@ -936,12 +938,14 @@ function learnConfirmedRows(rows){
   }
   if(rows.length)aiCache.clear();
 }
-function writeLedgerEntries(rows,{remove=[],learn=[],link=null,add=false}={}){
+function writeLedgerEntries(rows,{remove=[],learn=[],link=null,add=false,linkExisting=false}={}){
   const job=saveQueue.catch(()=>{}).then(async()=>{
+    const existing=linkExisting&&link?await getEntry(link.entryId):null;
+    if(linkExisting&&(!existing||existing.type!=="purchase"))throw Error("Expense no longer exists.");
     const prev=S.considerations,dict=structuredClone(S.dict),results=structuredClone(S.aiResults);
     let next=applyEntryLinkChanges(prev,rows,remove);
     if(link){
-      const x=next.find(v=>v.id===link.id&&v.status==="waiting"),e=rows.find(v=>v.id===link.entryId);
+      const x=next.find(v=>v.id===link.id&&v.status==="waiting"),e=existing||rows.find(v=>v.id===link.entryId);
       if(!x||!e||e.type!=="purchase"||next.some(v=>v.id!==x.id&&v.status==="purchased"&&v.entryId===e.id))throw Error("This purchase is already linked or the consideration has changed.");
       const now=Date.now(),{previousEntryId,...rest}=x;
       next=next.map(v=>v.id===x.id?{...rest,status:"purchased",entryId:e.id,actualAmount:e.amount,actualName:e.name,actualDate:e.date,resolved:now,updated:now}:v);
@@ -1218,7 +1222,7 @@ function aiCategoryContext(label,rows){
   return [...groups.values()].sort((a,b)=>rank(b.k)-rank(a.k)||b.count-a.count||b.date.localeCompare(a.date)).slice(0,5).map((g,i)=>({id:String(i+1),name:g.name,category:g.category}))
 }
 
-function aiCategorySignature(examples){return JSON.stringify(["category-v5",S.settings.model,Boolean(S.settings.deny),Boolean(S.settings.suggestNew),octopusCategory(),[...categories()].sort(),(examples||[]).map(e=>[e.name,e.category])])}
+function aiCategorySignature(examples){return JSON.stringify(["category-v5",S.settings.model,Boolean(S.settings.deny),Boolean(S.settings.suggestNew),octopusCategory(),[...categories()].sort(),(examples||[]).map(e=>JSON.stringify([e.name,e.category])).sort()])}
 
 function validateCategoryBatch(j,items){
   const rows=Array.isArray(j?.results)?j.results:items.length===1&&typeof j?.category==="string"?[{...j,id:items[0].id}]:null;
@@ -1288,6 +1292,7 @@ async function runAIBatch(ids){
       }
     }
     // Recheck the actual evidence once, without a second model request.
+    await saveQueue.catch(()=>{});
     const latestHistory=(await dbRange({from:addDays(today(),-180),to:today(),limit:2500})).entries;
     for(const job of jobs.values()){
       if(job.local)continue;
@@ -1693,7 +1698,7 @@ function renderSheet(){if(!sheet){closeSheet();return}if(sheet.smart){renderSmar
   </div></div>`;syncSheetViewport();if(fid&&fid.startsWith("s-"))$(fid)?.focus({preventScroll:true})}
 async function saveSheet(){const s=sheet;if(!s||s.considerSaving||s.saving)return;const allowNeg=s.type==="adjustment",amount=parseMoney(allowNeg?String(s.amt).trim().replace(/^\+/,""):s.amt,allowNeg);let name=s.name.trim();
   if(!name){if(s.type==="unknown")name="???";else if(s.type==="adjustment")name="Adjustment";else if(s.type==="repayment")name="Repayment";else{s.err="Add a short name.";renderSheet();return}}
-  if(!validDate(s.date)){s.err="Choose a valid date.";renderSheet();return}
+  if(!validDate(s.date)||s.date>today()){s.err="Choose today or an earlier date.";renderSheet();return}
   if(amount==null){s.err=allowNeg?"Enter a nonzero positive or negative amount.":"Enter a valid amount above zero.";renderSheet();return}
   s.saving=true;
   let old;try{old=s.id?await getEntry(s.id):null}catch(err){s.saving=false;s.err="Could not read entry: "+err.message;renderSheet();return}
@@ -1717,7 +1722,6 @@ async function saveSheet(){const s=sheet;if(!s||s.considerSaving||s.saving)retur
   if(chosen){e.category=chosen;e.status="approved";delete e.why;delete e.suggestedCategory}
   const learned=chosen?[e]:[];
   try{await writeLedgerEntries([e],{learn:learned,link:linked?{id:linked.id,entryId:e.id}:null,add:isNew})}catch(err){
-    if(linked&&S.considerations.find(x=>x.id===linked.id)?.status==="purchased"){closeSheet();await refreshView();toast("Purchase recorded; category can be edited in Receipt.");return}
     s.saving=false;s.considerSaving=false;s.err="Could not save: "+err.message;renderSheet();return}
   const id=e.id;closeSheet();await refreshView();
   toast(isNew?`${e.name} saved.`:`Updated ${e.name}.`,async()=>{try{if(isNew)await dbDelete(id);else await dbPut(old);await refreshView()}catch(err){toast("Undo failed: "+err.message)}});
@@ -2498,7 +2502,7 @@ function reconcileConsiderations(list,entries){
     const e=byId.get(x.entryId);
     if(e?.type==="purchase"&&!claimed.has(e.id)){claimed.add(e.id);return {...x,actualAmount:e.amount,actualName:e.name,actualDate:e.date}}
     const {entryId,actualAmount,actualName,actualDate,resolved,...rest}=x;
-    return {...rest,status:"waiting",...(entryId?{previousEntryId:entryId}:{}),updated:Math.max(considerationVersion(x),Date.now())};
+    return {...rest,status:"waiting",...(entryId&&!claimed.has(entryId)?{previousEntryId:entryId}:{}),updated:Math.max(considerationVersion(x),Date.now())};
   });
 }
 async function reconcileStoredConsiderations(){
@@ -2562,7 +2566,7 @@ function previewConsider(){
 }
 function considerReview(x){
   const waiting=x.status==="waiting",ready=x.until<=Date.now();
-  considerDialog.innerHTML=considerFrame(esc(x.name),`<h2>${money(x.status==="purchased"&&Number.isSafeInteger(x.actualAmount)?x.actualAmount:x.amount)}</h2>${x.status==="purchased"&&Number.isSafeInteger(x.actualAmount)&&x.actualAmount!==x.amount?`<p class="note">Originally considered ${money(x.amount)}</p>`:""}${waiting?'<div id="consider-impact-slot" aria-live="polite"><p class="note">Checking your budget…</p></div>':""}${waiting?`<p class="note">${ready?"The wait is over. You do not have to buy it.":"On hold until "+esc(new Date(x.until).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"}))}</p><button type="button" class="btn consider-primary" data-consider="release" data-id="${x.id}">Let it go</button><button type="button" class="consider-secondary" data-consider="extend" data-id="${x.id}">Hold for another 48 hours</button><button type="button" class="consider-secondary" data-consider="record" data-id="${x.id}">Already bought · Record expense</button><button type="button" class="consider-secondary" data-consider="link-existing" data-id="${x.id}">Link existing expense</button>`:`<p class="note">${x.status==="released"?"You chose not to buy it. No expense or saving has been added.":"Purchase recorded. Find the actual transaction in Receipt."}</p>`}<button type="button" class="consider-secondary" data-consider="list">Back to Consider</button><p class="err" id="consider-error" role="status"></p>`);
+  considerDialog.innerHTML=considerFrame(esc(x.name),`<h2>${money(x.status==="purchased"&&Number.isSafeInteger(x.actualAmount)?x.actualAmount:x.amount)}</h2>${x.status==="purchased"&&Number.isSafeInteger(x.actualAmount)&&x.actualAmount!==x.amount?`<p class="note">Originally considered ${money(x.amount)}</p>`:""}${x.status==="purchased"&&x.actualName&&x.actualName!==x.name?`<p class="note">Recorded as ${esc(x.actualName)}</p>`:""}${waiting?'<div id="consider-impact-slot" aria-live="polite"><p class="note">Checking your budget…</p></div>':""}${waiting?`<p class="note">${ready?"The wait is over. You do not have to buy it.":"On hold until "+esc(new Date(x.until).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"}))}</p><button type="button" class="btn consider-primary" data-consider="release" data-id="${x.id}">Let it go</button><button type="button" class="consider-secondary" data-consider="extend" data-id="${x.id}">Hold for another 48 hours</button><button type="button" class="consider-secondary" data-consider="record" data-id="${x.id}">Already bought · Record expense</button><button type="button" class="consider-secondary" data-consider="link-existing" data-id="${x.id}">Link existing expense</button>`:`<p class="note">${x.status==="released"?"You chose not to buy it. No expense or saving has been added.":"Purchase recorded. Find the actual transaction in Receipt."}</p>`}<button type="button" class="consider-secondary" data-consider="list">Back to Consider</button><p class="err" id="consider-error" role="status"></p>`);
   if(waiting)refreshConsiderImpact(x.amount,x.planId);
 }
 async function writeConsiderations(next){
@@ -2588,7 +2592,7 @@ async function handleConsiderClick(e){
   if(act==="link-existing"&&x?.status==="waiting"){await showConsiderMatches(x);return}
   if(act==="link-confirm"&&x?.status==="waiting"){
     considerBusy=true;b.disabled=true;
-    try{const e=await getEntry(b.dataset.entry);if(!e||e.type!=="purchase")throw Error("Expense no longer exists.");await writeLedgerEntries([e],{link:{id:x.id,entryId:e.id}});renderConsiderList()}catch(err){toast(err.message)}finally{considerBusy=false;if(b.isConnected)b.disabled=false}
+    try{const e=await getEntry(b.dataset.entry);if(!e||e.type!=="purchase")throw Error("Expense no longer exists.");await writeLedgerEntries([],{link:{id:x.id,entryId:e.id},linkExisting:true});renderConsiderList()}catch(err){toast(err.message)}finally{considerBusy=false;if(b.isConnected)b.disabled=false}
     return;
   }
   if(act==="record"&&x?.status==="waiting"){considerDialog.close();await openSheet(null,{name:x.name,amount:x.amount,planId:x.planId||"",considerId:x.id});return}
