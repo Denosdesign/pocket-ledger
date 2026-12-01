@@ -837,6 +837,7 @@ function normaliseState(p={}){
   if(!S.dict||typeof S.dict!=="object"||Array.isArray(S.dict))S.dict={};
   S.aliasLinks=cleanAliasLinks(S.aliasLinks);
   S.aliasRejected=cleanAliasLinks(S.aliasRejected);
+  S.aliasLinks=S.aliasLinks.filter(p=>!hasAliasPair(S.aliasRejected,p));
   S.aliasSuggestions=cleanAliasLinks(S.aliasSuggestions).filter(p=>!hasAliasPair(S.aliasLinks,p)&&!hasAliasPair(S.aliasRejected,p)).slice(0,100);
   applyAppearance();
 }
@@ -1243,6 +1244,8 @@ function aiCategoryContext(label,rows){
   }
   for(const [k,category] of Object.entries(S.dict||{})){
     if(!k||k===q||!categories().includes(category)||retrievalRank(q,k,aliases)<25)continue;
+    // A remembered label supplements missing history; it must not override actual conflicting examples.
+    if([...groups.values()].some(g=>g.k===k))continue;
     const key=JSON.stringify([k,category]);
     if(!groups.has(key))groups.set(key,{name:k,category,k,count:0,date:""});
   }
@@ -2187,7 +2190,7 @@ const INSIGHT_RULES=[
   "Read octopus_context and wallet subsets. Octopus is a separate transport-oriented mixed wallet, not all transport. Consider it alongside routine mobility without double counting or assuming a transport share. Funding dates are not use dates; money allocated remains part of spending. Historical category assignments do not establish actual use. Mention this distinction only when relevant.",
   "Use plans_context to separate everyday from total recorded spending. Separate plans remain in total and category figures but not the everyday target; this is not proof of affordability. Distinguish the original budget, chosen rest-of-month outlook, actual spending and conditional forecast. Weekly check-ins add no money. Use the daily reference as a budget reference, never evidence of available funds. Scenarios and forecasts are not outcomes.",
   "Do not invent budgets, rules, bans, bills, limits or planned purchases. Do not advise catching up to an impossible budget, restate overshoot needlessly, infer insolvency or inability to pay essentials. Offer a proportionate option only when directly supported. No forced advice, praise, question, checklist, headings, JSON or alarmism."
-].join("\\n");
+].join("\n");
 async function generateInsights(){const a=DATA.analytics;if(!a||insightsBusy||!a.current.count)return;const key=insightKey(a);insightsBusy=true;insightsError='';render();try{const j=await smartRemote('You are a perceptive personal spending analyst. '+INSIGHT_LANGUAGES[S.settings.insightLanguage].guide+' '+INSIGHT_RULES,insightPayload(a),'text');S.insightCache={key,text:j,date:today()};await persist()}catch(e){insightsError=e.message}finally{insightsBusy=false;render()}}
 /* Smart Review: bounded local checks, no automated edits or API requests. */
 function reviewChecks(rows){const dup=new Map(),names=new Map(),result=[];const add=(kind,message,entries)=>{if(result.length<30)result.push({kind,message,entries:entries.slice(0,5)})};
@@ -2451,8 +2454,8 @@ const ACT={
     catch(err){testMsg=err.message;if(err.status===403)S.settings.model=""}
     testBusy=false;persist();render();updateEraseButton()},
   "reset-usage":()=>{S.ai.requests=0;S.ai.cost=0;persist();render()},
-  "alias-accept":async el=>{resolveAlias(JSON.parse(el.dataset.pair),true);await persist();render()},
-  "alias-reject":async el=>{resolveAlias(JSON.parse(el.dataset.pair),false);await persist();render()},
+  "alias-accept":async el=>{try{resolveAlias(JSON.parse(el.dataset.pair),true);await persist();render()}catch(err){toast("Could not save related name: "+err.message)}},
+  "alias-reject":async el=>{try{resolveAlias(JSON.parse(el.dataset.pair),false);await persist();render()}catch(err){toast("Could not save related name: "+err.message)}},
   forget:el=>{const k=el.dataset.k;delete S.dict[k];delete S.aiResults[k];aiCache.clear();for(const p of [...S.aliasLinks,...S.aliasSuggestions].filter(p=>p.includes(k)))resolveAlias(p,false);persist();render()},
   "copy-backup":async()=>{try{const txt=await backupJSON();await navigator.clipboard.writeText(txt);backupText="";render();toast("Backup copied.")}
     catch(err){if(err.name==="NotAllowedError"){backupText=await backupJSON();render();$("p-backup")?.select()}else toast("Backup failed: "+err.message)}},
