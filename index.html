@@ -1090,7 +1090,8 @@ async function refreshView({preservePage=false}={}){
       if(view==='prefs'){result.month=await dbSummary(m.first,t);result.adjustmentRecent=await dbSummary(addDays(t,-7),addDays(t,-1));result.adjustmentToday=await dbSummary(t,t)}
       if(result.analytics)result.analytics.spendingAdjustment=result.spendingAdjustment;
     }
-    result.reviewIds=view==="review"?result.review.map(e=>e.id):await dbAttentionIds();
+    if(epoch!==loadEpoch)return;
+    result.reviewIds=result.review?result.review.map(e=>e.id):await dbAttentionIds();
     if(epoch!==loadEpoch)return;
     watchRecords(records);DATA={...DATA,...result};loading=false;render()
   }catch(e){if(epoch!==loadEpoch)return;loading=false;storageOK=false;render();toast("Could not load records: "+e.message)}
@@ -1434,7 +1435,7 @@ function smartSuggestionsHTML(s){
 
 function smartCategoryHint(s){
   if(!s||s.type!=="purchase"||!norm(s.name))return "";
-  if(s.category){return s.id&&s.originalStatus==="ai"&&!s.categoryTouched&&s.category===s.originalCategory?`<span>AI suggestion</span><button type="button" class="link ink" data-sact="confirm-category">Confirm</button>`:""}
+  if(s.category){return s.id&&s.originalStatus==="ai"&&s.category===s.originalCategory?s.categoryTouched?`<span>Confirmed on save</span>`:`<span>AI suggestion</span><button type="button" class="link ink" data-sact="confirm-category">Confirm</button>`:""}
   if(s.id&&!s.categoryTouched&&s.originalStatus!=="none"&&s.originalStatus!=="pending")return "";
   const p=smartClassification(s.name,s.suggestionHistory||[]);
   if(p?.level==="known")return `<span>Remembered · ${esc(p.cat)}</span>`;
@@ -1493,7 +1494,7 @@ function viewReceipt(){const t=today(),periodOptions=[
   <section class="receipt-period" aria-label="Selected period"><div class="period-tools"><label class="sr" for="period-select">Date range</label><select class="in sm" id="period-select" data-period="1">${periodOptions.map(([v,n])=>`<option value="${v}" ${receiptPeriod===v?"selected":""}>${n}</option>`).join("")}</select><svg class="period-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></div>
   ${receiptPeriod==="custom"?`<div class="period-custom"><label class="fld"><span>From</span><input class="in sm" type="date" data-range="from" value="${receiptFrom}"></label><label class="fld"><span>To</span><input class="in sm" type="date" data-range="to" value="${receiptTo}"></label></div>`:""}
   <div class="receipt-period-main"><strong class="receipt-amount">${money(summary.spent)}</strong><div class="receipt-period-detail"><span>${receiptPeriod==="all"?"All time":esc(shortDate(from)+(from.slice(0,4)!==to.slice(0,4)?" "+from.slice(0,4):"")+" – "+shortDate(to)+" "+to.slice(0,4))}</span><span>${summary.count} spending ${summary.count===1?"entry":"entries"}</span></div></div><div class="receipt-period-actions"><button type="button" class="link" data-act="export-csv" aria-label="Export selected period as CSV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg> Export CSV</button><button type="button" class="link" data-act="new" data-preset="past">+ Add past entry</button></div></section>
-  <div class="filters">${f("all","All")}${f("review","Categories")}${f("other","Other types")}${receiptFilter==="review"&&aiReady()&&list.some(e=>e.type==="purchase"&&["none","pending"].includes(e.status)&&!aiPending.has(e.id))?`<button type="button" class="link ink" data-act="receipt-ai">Sort with AI</button>`:""}
+  <div class="filters">${f("all","All")}${f("review","Unconfirmed")}${f("other","Other types")}${receiptFilter==="review"&&aiReady()&&list.some(e=>e.type==="purchase"&&["none","pending"].includes(e.status)&&!aiPending.has(e.id))?`<button type="button" class="link ink" data-act="receipt-ai">Sort with AI</button>`:""}
   </div>
   ${days.size?[...days].map(([d,es])=>{const dd=toDate(d),tot=es.reduce((a,e)=>SPEND.has(e.type)?a+e.amount:a,0);
     return `<section class="day"><div class="d"><b>${dd.getDate()}</b>${MONTHS[dd.getMonth()]}<br>${d===t?"Today":WD[dd.getDay()]}</div>
@@ -1515,7 +1516,7 @@ function viewReview(){const pend=DATA.review.filter(e=>reviewState(e)==="needs-c
     :`<p class="empty">${processing.length?"Nothing needs your input right now.":aiList.length?"No missing categories.":"All sorted."}</p>`}
   </section>
   ${aiList.length?`<section class="sec"><h3><span>Confirm suggestions · ${aiList.length}</span><button class="link ink" data-act="ai-confirm-all">Keep all</button></h3>
-    ${aiList.map(e=>`<div class="item"><div class="line"><span>${esc(e.name)}</span><span class="v">${esc(e.category)}</span></div>${opts(e)}</div>`).join("")}</section>`:""}
+    ${aiList.map(e=>`<div class="item"><div class="line"><span>${esc(e.name)}</span><span class="v">${esc(e.category)}</span></div>${opts(e)}<button class="link ink" type="button" data-act="ai-confirm-one" data-id="${e.id}">Confirm</button></div>`).join("")}</section>`:""}
   <details class="sec review-checks" ${reviewChecksOpen?"open":""}><summary><span>Record checks</span><small>${DATA.latestReview?.checks?.length||0} possible issues</small></summary>${smartReviewHTML()}</details>
   ${foot()}`}
 
@@ -1725,14 +1726,12 @@ async function saveSheet(){const s=sheet;if(!s||s.considerSaving||s.saving)retur
   Object.assign(e,{name,amount,date:s.date,type:s.type,updated:new Date().toISOString()});
   if(s.type!=="repayment"&&planById(s.planId))e.planId=s.planId;else delete e.planId;
   let ask=false,chosen=null;
-  if(e.type!=="purchase"){e.category=null;e.status="na"}
-  else if(s.category){
-    if(isNew&&s.smartAccepted&&categories().includes(s.category)){e.category=s.category;e.status="approved";delete e.why;delete e.suggestedCategory}
-    else if(isNew||s.categoryTouched||s.category!==prevCat)chosen=s.category;
-    else if(norm(prevName)!==norm(name))ask=categorize(e,(await s.historyPromise)||s.suggestionHistory||[])
-  }
-  else if(isNew||prevType!=="purchase"||norm(prevName)!==norm(name))ask=categorize(e,(await s.historyPromise)||s.suggestionHistory||[]);
-  else if(prevCat){e.category=null;e.status="none";delete e.why;delete e.suggestedCategory;ask=true}
+  const nameChanged=norm(prevName)!==norm(name);
+  if(e.type!=="purchase"){e.category=null;e.status="na";delete e.why;delete e.suggestedCategory}
+  else if(s.category&&(isNew||s.categoryTouched)&&categories().includes(s.category))chosen=s.category;
+  else if(isNew||prevType!=="purchase"||nameChanged)ask=categorize(e,(await s.historyPromise)||s.suggestionHistory||[]);
+  else if(s.categoryTouched&&!s.category){e.category=null;e.status="none";delete e.why;delete e.suggestedCategory;ask=true}
+  // Untouched categories retain the latest saved status, including AI results received while editing.
   const linked=s.considerId?S.considerations.find(x=>x.id===s.considerId&&x.status==="waiting"):null;
   if(s.considerId&&!linked){s.saving=false;s.err="This consideration has already been resolved.";renderSheet();return}
   if(linked){s.considerSaving=true;for(const el of $("sheet-root").querySelectorAll("button,input,select"))el.disabled=true;}
@@ -1761,7 +1760,7 @@ async function saveCategoryModal(){if(!categoryModal)return;const m=categoryModa
   if(result.similar){m.force=true;renderCategoryModal(`Similar to ${result.similar.join(", ")}. Choose an existing category, or add anyway.`);return}
   if(result.error){renderCategoryModal(result.error);return}
   try{if(m.entryId){const e=await getEntry(m.entryId);if(e)await setCategory(e,result.added)}
-  else if(sheet){sheet.category=result.added}
+  else if(sheet){sheet.category=result.added;sheet.categoryTouched=true}
   await persist();closeCategoryModal();if(sheet)renderSheet();await refreshView();toast(`${result.added} added.`)}
   catch(err){renderCategoryModal("Could not save: "+err.message)}}
 
@@ -2395,6 +2394,7 @@ const ACT={
   "category-mode":el=>{if(!categoryEdit||categoryBusy||!["rename","merge","delete"].includes(el.dataset.mode))return;categoryEdit.mode=el.dataset.mode;categoryEdit.target="";categoryEdit.error="";render()},
   "category-save":()=>saveCategoryEdit(),
   "accept-proposal":async el=>{const e=await getEntry(el.dataset.id);if(!e?.suggestedCategory)return;showCategoryModal(e.id);categoryModal.name=e.suggestedCategory;renderCategoryModal()},
+  "ai-confirm-one":async el=>{try{const e=await getEntry(el.dataset.id);if(e?.status==="ai"&&categories().includes(e.category)){await setCategory(e,e.category);await refreshView()}}catch(err){toast("Could not confirm category: "+err.message)}},
   "ai-confirm-all":async()=>{const l=DATA.review.filter(e=>e.type==="purchase"&&e.status==="ai");try{for(const e of l)await setCategory(e,e.category);await refreshView();toast(`Kept ${l.length}.`)}catch(err){toast("Could not confirm categories: "+err.message)}},
   "ai-all":async()=>{const l=DATA.review.filter(e=>e.type==="purchase"&&["none","pending"].includes(e.status));queueAI(l.map(e=>e.id));render()},
   "receipt-ai":async()=>{const {from,to}=receiptBounds();try{const rows=(await dbByStatuses(["none","pending"])).filter(e=>e.type==="purchase"&&e.date>=from&&e.date<=to);queueAI(rows.map(e=>e.id));render()}catch(err){toast("Could not load categories: "+err.message)}},
@@ -2463,12 +2463,12 @@ $("sheet-root").addEventListener("click",async e=>{
   else if(a==="recent"){sheet.name=el.dataset.label;renderSheet();$("s-amt")?.focus()}
   else if(a==="smart-name"||a==="smart-repeat"){
     sheet.name=el.dataset.label;sheet.smartPicked=norm(sheet.name);
-    if(sheet.smartAccepted){sheet.category="";sheet.smartAccepted=false}
+    if(sheet.smartAccepted){sheet.category="";sheet.smartAccepted=false;sheet.categoryTouched=false}
     if(a==="smart-repeat"){const n=Number(el.dataset.amount);if(Number.isSafeInteger(n)&&n>0)sheet.amt=plain(n)}
     renderSheet();$("s-amt")?.focus()
   }
   else if(a==="smart-category"){
-    if(categories().includes(el.dataset.category)){sheet.category=el.dataset.category;sheet.smartAccepted=true;const select=$("s-cat");if(select)select.value=sheet.category;updateSmartSuggestions()}
+    if(categories().includes(el.dataset.category)){sheet.category=el.dataset.category;sheet.smartAccepted=true;sheet.categoryTouched=true;const select=$("s-cat");if(select)select.value=sheet.category;updateSmartSuggestions()}
   }
   else if(a==="confirm-category"){sheet.categoryTouched=true;updateSmartSuggestions()}
   else if(a==="custom-category")showCategoryModal();
@@ -2476,7 +2476,7 @@ $("sheet-root").addEventListener("click",async e=>{
   else if(a==="save")saveSheet();
   else if(a==="delete"){if(!sheet.armed){sheet.armed=true;renderSheet();return}const e0=await getEntry(sheet.id);try{await dbDelete(sheet.id);closeSheet();await refreshView();
     toast(`Deleted ${e0.name}.`,async()=>{await dbPut(e0);await refreshView()})}catch(err){sheet.err="Delete failed: "+err.message;renderSheet()}}});
-$("sheet-root").addEventListener("input",e=>{const t=e.target,f=sheet?.smart;if(f){if(t.hasAttribute("data-smart-text")){f.text=t.value;f.rows=[];f.error="";t.closest(".sheet")?.querySelector(".capture-error")?.remove()}else if(t.dataset.smartField&&f.rows[Number(t.dataset.smartI)]){const draftRow=f.rows[Number(t.dataset.smartI)];draftRow[t.dataset.smartField]=t.value;if(t.dataset.smartField==="category")draftRow.categorySource="manual";if(t.dataset.smartField==="name")draftRow.remoteParsed=false;if(t.dataset.smartField==="name"&&draftRow.categorySource!=="manual"){draftRow.category="";draftRow.categorySource="none";const catInput=t.closest(".capture-entry")?.querySelector('[data-smart-field="category"]');if(catInput)catInput.value=""}const total=$("smart-capture-total");if(total)total.textContent=money(f.rows.reduce((a,r)=>a+(parseMoney(r.amt)||0),0));const row=f.rows[Number(t.dataset.smartI)],item=t.closest(".capture-entry");if(item){item.querySelector(".capture-entry-label strong").textContent=row.name||"Unnamed expense";item.querySelector(".capture-entry-label small").textContent=captureCategoryLabel(row)+" · "+(validDate(row.date)?(row.date===today()?"Today":shortDate(row.date)):"Choose date");item.querySelector(".capture-entry-price").textContent=money(parseMoney(row.amt)||0)}}return}const k=t.dataset.s;if(k&&sheet&&!sheet.saving){sheet[k]=t.value;sheet.err="";if(k==="name"){sheet.smartPicked=null;if(sheet.id&&!sheet.categoryTouched&&sheet.category===sheet.originalCategory){sheet.category="";const select=$("s-cat");if(select)select.value=""}if(sheet.smartAccepted){sheet.category="";sheet.smartAccepted=false;const select=$("s-cat");if(select)select.value=""}updateSmartSuggestions()}else if(k==="category"){sheet.smartAccepted=false;sheet.categoryTouched=true;updateSmartSuggestions()}else if(k==="planId"||k==="amt")updateSmartSuggestions()}});
+$("sheet-root").addEventListener("input",e=>{const t=e.target,f=sheet?.smart;if(f){if(t.hasAttribute("data-smart-text")){f.text=t.value;f.rows=[];f.error="";t.closest(".sheet")?.querySelector(".capture-error")?.remove()}else if(t.dataset.smartField&&f.rows[Number(t.dataset.smartI)]){const draftRow=f.rows[Number(t.dataset.smartI)];draftRow[t.dataset.smartField]=t.value;if(t.dataset.smartField==="category")draftRow.categorySource="manual";if(t.dataset.smartField==="name")draftRow.remoteParsed=false;if(t.dataset.smartField==="name"&&draftRow.categorySource!=="manual"){draftRow.category="";draftRow.categorySource="none";const catInput=t.closest(".capture-entry")?.querySelector('[data-smart-field="category"]');if(catInput)catInput.value=""}const total=$("smart-capture-total");if(total)total.textContent=money(f.rows.reduce((a,r)=>a+(parseMoney(r.amt)||0),0));const row=f.rows[Number(t.dataset.smartI)],item=t.closest(".capture-entry");if(item){item.querySelector(".capture-entry-label strong").textContent=row.name||"Unnamed expense";item.querySelector(".capture-entry-label small").textContent=captureCategoryLabel(row)+" · "+(validDate(row.date)?(row.date===today()?"Today":shortDate(row.date)):"Choose date");item.querySelector(".capture-entry-price").textContent=money(parseMoney(row.amt)||0)}}return}const k=t.dataset.s;if(k&&sheet&&!sheet.saving){sheet[k]=t.value;sheet.err="";if(k==="name"){sheet.smartPicked=null;if(sheet.id&&!sheet.categoryTouched&&sheet.category===sheet.originalCategory){sheet.category="";const select=$("s-cat");if(select)select.value=""}if(sheet.smartAccepted){sheet.category="";sheet.smartAccepted=false;sheet.categoryTouched=false;const select=$("s-cat");if(select)select.value=""}updateSmartSuggestions()}else if(k==="category"){sheet.smartAccepted=false;sheet.categoryTouched=true;updateSmartSuggestions()}else if(k==="planId"||k==="amt")updateSmartSuggestions()}});
 $("sheet-root").addEventListener("change",e=>{const t=e.target,f=sheet?.smart;if(f&&t.dataset.smartField&&f.rows[Number(t.dataset.smartI)]){f.rows[Number(t.dataset.smartI)][t.dataset.smartField]=t.value;if(t.dataset.smartField==="category")f.rows[Number(t.dataset.smartI)].categorySource="manual";return}const k=t.dataset.s;if(k&&sheet&&!sheet.saving){sheet[k]=t.value;if(k==="category"){sheet.smartAccepted=false;sheet.categoryTouched=true;updateSmartSuggestions()}else if(k==="planId"||k==="amt")updateSmartSuggestions()}});
 $("sheet-root").addEventListener("keydown",e=>{
   if(categoryModal)return;
