@@ -1585,8 +1585,8 @@ function viewOverview(){const m=monthStats();
     +(flags.length?`<p class="note">Grey rows count toward the total but stay out of categories.</p>`:""):`<p class="empty">No spending this financial month.</p>`}
   </section>${insightsHTML()}${foot()}`}
 
-function modelOptionsHTML(){const q=norm(modelQuery),list=models?models.filter(m=>!q||norm(m.id+" "+m.name).includes(q)).slice(0,8):[];
-  return list.map(m=>`<button type="button" data-act="pick-model" data-id="${esc(m.id)}" aria-pressed="${m.id===S.settings.model}"><span>${esc(m.id)}</span><span>${m.p||m.c?`$${(m.p*1e6).toFixed(2)} / $${(m.c*1e6).toFixed(2)} per 1M`:"free"}</span></button>`).join("")||`<p class="empty">No match.</p>`}
+function modelOptionsHTML(){const q=norm(modelQuery),list=models?models.filter(m=>!q||norm(m.id+" "+m.name+(m.inputs?.includes("image")?" image vision":"")).includes(q)).slice(0,8):[];
+  return list.map(m=>`<button type="button" data-act="pick-model" data-id="${esc(m.id)}" aria-pressed="${m.id===S.settings.model}"><span>${esc(m.id)}${m.inputs?.includes("image")?`<small style="display:block;color:var(--muted)">Image input</small>`:""}</span><span>${m.p||m.c?`$${(m.p*1e6).toFixed(2)} / $${(m.c*1e6).toFixed(2)} per 1M`:"free"}</span></button>`).join("")||`<p class="empty">No match.</p>`}
 const PREF_PAGES={features:'Optional features',appearance:'Appearance',budget:'Budget & financial month',categories:'Categories',intelligence:'AI & insights',learned:'Learned names',data:'Data & backup',erase:'Erase all data',categoryEdit:'Edit category',categoryOrder:'Category order',plans:'Plans',planEdit:'Edit plan',adjustment:'Rest of month'};
 let prefsPage='',eraseState=null,eraseBusy=false,importBusy=false,testBusy=false,categoryEdit=null,categoryBusy=false,categoryOrderDraft=null,planDraft=null,adjustmentDraft=null;
 function settingsRow(id,title,detail,ico){return `<button type="button" class="settings-row" data-act="prefs-page" data-page="${id}"><span class="settings-icon">${ico}</span><span class="settings-row-text"><strong>${esc(title)}</strong><small>${esc(detail)}</small></span><svg class="settings-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button>`}
@@ -1659,7 +1659,7 @@ function viewPrefs(){const s=S.settings;
     <div class="acts" style="margin-top:4px"><button class="link" data-act="toggle-key">${showKey?"Hide":"Show"}</button>${s.key?`<button class="link" data-act="remove-key">Remove</button>`:""}</div>
     <label class="fld"><span>Model</span><input class="in sm" id="p-model" data-set="model" value="${esc(s.model)}" placeholder="Paste an ID or load the list" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
     <div class="acts" style="margin-top:4px"><button class="link ink" data-act="load-models">${models?"Reload list":"Load list"}</button><button class="link ink" data-act="test" ${s.key&&s.model?"":"disabled"}>Test</button></div>
-    ${models?`<label class="fld"><span>Search</span><input class="in sm" id="p-mq" data-mq="1" value="${esc(modelQuery)}" placeholder="qwen, deepseek" autocomplete="off" autocapitalize="off"></label>
+    ${models?`<label class="fld"><span>Search</span><input class="in sm" id="p-mq" data-mq="1" value="${esc(modelQuery)}" placeholder="qwen, deepseek, image" autocomplete="off" autocapitalize="off"></label>
       <div class="models">${modelOptionsHTML()}</div>`:""}
     ${modelMsg?`<p class="note">${esc(modelMsg)}</p>`:""}
     ${testMsg?`<p class="note${testMsg.startsWith("Connected")?"":" warn"}">${esc(testMsg)}</p>`:""}
