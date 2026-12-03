@@ -635,6 +635,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:max(16px,
 .daily-control-detail{margin-top:7px;font-size:12px;color:var(--muted);line-height:1.4;flex-wrap:wrap}
 .daily-control-target{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;color:var(--accent-ink)}
 .daily-control-target svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5}
+.outlook-actions>.btn{width:100%}.outlook-actions details{margin-top:16px}.outlook-actions summary{font-size:13px;color:var(--muted);padding:10px 0;cursor:pointer}.outlook-actions .acts{margin-top:8px}#adj-total{font-size:16px}.outlook-reference .link{justify-self:start;margin-top:4px}
 </style>
 </head>
 <body>
@@ -2527,29 +2528,41 @@ function outlookRow(label,value,cls=''){return `<div class="outlook-row ${cls}">
 function adjustmentHomeHTML(m){
   if(loading)return '';
   const a=adjustmentVisible(m);
-  if(a?.kind==='month')return `<button type="button" class="outlook-entry" data-act="adjustment-open"><span><strong>Rest of month</strong><small>${a.left>0?money(a.dailyRemaining)+' remaining average · '+a.daysLeft+' days left':a.left===0?'At planned outlook · '+a.daysLeft+' days left':money(-a.left)+' above outlook · '+a.daysLeft+' days left'}</small></span><span class="outlook-entry-right">${money(a.outlook)}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></span></button>`;
+  if(a?.kind==='month')return `<button type="button" class="outlook-entry" data-act="adjustment-open"><span><strong>Rest of month</strong><small>${a.left>0?money(a.dailyRemaining)+' remaining average · '+a.daysLeft+' days left':a.left===0?'At saved outlook · '+a.daysLeft+' days left':money(-a.left)+' above saved outlook · '+a.daysLeft+' days left'}</small></span><span class="outlook-entry-right">${money(a.outlook)}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></span></button>`;
   if(!m.budget&&!a)return '';
   return `<button type="button" class="outlook-entry outlook-link" data-act="adjustment-open"><span>${a?'Review spending reference':'Plan ahead'}${m.left<0?' <small>· '+m.daysLeft+' days left</small>':''}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button>`;
 }
+function adjustmentDraftPreview(d,m){
+ if(!d.id)return outlookPreview(m.everyday,parseMoney(d.daily),m.daysLeft);
+ const outlook=parseMoney(d.total,false,true);
+ if(outlook===null)return null;
+ return {outlook,left:outlook-m.everyday};
+}
+function outlookStatusHTML(a){
+ const daily=S.settings.dailyBudget,above=a.left<0,at=a.left===0;
+ if(a.complete)return "";
+ return `<div class="outlook-reference"><span>${above?"Outlook exceeded":at?"At saved outlook":"Remaining daily average"}</span><strong>${above?money(-a.left)+" above":money(a.dailyRemaining??0)}</strong><small>${a.daysLeft} days left · ${above||at?"Your saved outlook stays unchanged.":"Average over the remaining days, not a daily cap."}</small>${daily>0?outlookRow("Daily target",money(daily)):`<button type="button" class="link ink" data-act="daily-budget-open">${daily===0?"Daily target settings":"Set independent daily target"}</button>`}</div>`;
+}
 function adjustmentPreview(d,m=monthStats()){
-  const daily=parseMoney(d.daily),v=outlookPreview(m.everyday,daily,m.daysLeft);
-  if(!v)return '<p class="note">Enter a positive daily amount to see your month-end outlook.</p>';
+  const v=adjustmentDraftPreview(d,m);
+  if(!v)return `<p class="note">${d.id?"Enter a valid month-end outlook.":"Enter a positive daily amount to see your month-end outlook."}</p>`;
+  if(d.id)return outlookRow(v.left<0?"Above proposed outlook":"Remaining in proposed outlook",money(Math.abs(v.left)))+outlookRow("Change to saved outlook",money(v.outlook-d.priorOutlook,{sign:true}));
   const change=d.priorOutlook==null?null:v.outlook-d.priorOutlook;
   return `<div class="outlook-result"><span>Month-end outlook</span><strong>${money(v.outlook)}</strong><small>${m.budget?money(Math.abs(v.outlook-m.budget))+(v.outlook>m.budget?' above monthly target':v.outlook<m.budget?' below monthly target':' difference from target'):'No monthly target set'}</small></div>${outlookRow('Additional spending',money(v.additional))}${outlookRow('Next '+v.firstDays+' '+(v.firstDays===1?'day':'days'),money(v.firstAmount))}${v.laterDays?outlookRow('Following '+v.laterDays+' days',money(v.laterAmount)):''}${change!==null?outlookRow('Change to saved outlook',money(change,{sign:true}),'outlook-change'):''}`;
 }
 function adjustmentEditor(d){
   const m=monthStats(),recent=DATA.adjustmentRecent;
-  return `<section class="sec outlook-editor"><div class="outlook-context">${outlookRow('Recorded this month',money(m.everyday))}${outlookRow('Monthly target',m.budget?money(m.budget):'Not set')}${d.priorOutlook!=null?outlookRow('Saved outlook',money(d.priorOutlook)):''}</div><p class="note">${m.daysLeft} ${m.daysLeft===1?'day':'days'} left, including today. Amounts already recorded today are not added again.</p><label class="fld"><span>Additional daily reference (${esc(cur())})</span><input class="in" id="adj-daily" inputmode="decimal" value="${esc(d.daily)}" placeholder="Choose an amount"></label>${Object.keys(recent?.everydayDays||{}).length>=4?`<p class="note">Last 7 completed days: ${money(Math.round(budgetSpent(recent)/7))} per day in recorded payments.</p>`:''}<div id="adj-preview" class="outlook-preview" aria-live="polite">${adjustmentPreview(d,m)}</div><p class="note">One outlook until ${esc(shortDate(m.last))}. Weekly reviews do not add money. ${S.settings.dailyBudget==null?'This amount also sets your initial daily target, which you can change separately in Budget settings.':'Your separate daily target is unchanged.'}</p>${d.error?`<p class="err" role="alert">${esc(d.error)}</p>`:''}<div class="acts"><button type="button" class="link" data-act="adj-cancel">Cancel</button><button type="button" class="btn push" data-act="adj-save" ${categoryBusy?'disabled':''}>${d.id?'Save revision':'Save outlook'}</button></div></section>`;
+  return `<section class="sec outlook-editor"><div class="outlook-context">${outlookRow('Recorded this month',money(m.everyday))}${outlookRow('Monthly target',m.budget?money(m.budget):'Not set')}${d.priorOutlook!=null?outlookRow('Saved outlook',money(d.priorOutlook)):''}</div>${d.id?`<p class="note">The saved outlook is your reference for the full financial month. You can keep it even when recorded spending is higher.</p><label class="fld"><span>Month-end outlook (${esc(cur())})</span><input class="in" id="adj-total" inputmode="decimal" value="${esc(d.total)}"></label>`:`<p class="note">${m.daysLeft} ${m.daysLeft===1?'day':'days'} left, including today. Amounts already recorded today are not added again.</p><label class="fld"><span>Additional daily reference (${esc(cur())})</span><input class="in" id="adj-daily" inputmode="decimal" value="${esc(d.daily)}" placeholder="Choose an amount"></label>`}${Object.keys(recent?.everydayDays||{}).length>=4?`<p class="note">Last 7 completed days: ${money(Math.round(budgetSpent(recent)/7))} per day in recorded payments.</p>`:''}<div id="adj-preview" class="outlook-preview" aria-live="polite">${adjustmentPreview(d,m)}</div><p class="note">One outlook until ${esc(shortDate(m.last))}. Weekly reviews do not add money. ${!d.id&&S.settings.dailyBudget==null?'This amount also sets your initial daily target, which you can change separately in Budget settings.':'Your separate daily target is unchanged.'}</p>${d.error?`<p class="err" role="alert">${esc(d.error)}</p>`:''}<div class="acts"><button type="button" class="link" data-act="adj-cancel">Cancel</button><button type="button" class="btn push" data-act="adj-save" ${categoryBusy?'disabled':''}>${d.id?'Save revision':'Save outlook'}</button></div></section>`;
 }
 function outlookReviewHTML(a){
   const check=a.checkin,remaining=a.left>=0?money(a.left):money(-a.left);
-  return `<section class="sec outlook-detail"><div class="outlook-result"><span>${a.complete?'Final recorded everyday spending':'Month-end outlook'}</span><strong>${money(a.complete?a.spent:a.outlook)}</strong><small>${esc(cycleLabel(a.cycleFrom,a.to))}</small></div>${outlookRow('Original monthly target',a.originalTarget?money(a.originalTarget):'Not set')}${outlookRow(a.complete?'Saved outlook':'Recorded so far',money(a.complete?a.outlook:a.spent))}${outlookRow(a.left<0?'Above outlook':a.complete?'Below outlook':'Remaining in outlook',remaining)}${a.revisions?outlookRow('Initial outlook',money(a.initialOutlook)):''}${!a.complete?`<div class="outlook-reference"><span>${a.left>0?'Remaining daily reference':a.left===0?'At your outlook':'Outlook exceeded'}</span><strong>${a.left>0?money(a.dailyRemaining):a.left===0?money(0):'Review ahead'}</strong><small>${a.daysLeft} days including today. Not a daily cap.</small></div>`:''}</section>${check?`<section class="sec outlook-check"><h3><span>Weekly check-in</span><span>${esc(shortDate(check.from)+' – '+shortDate(check.to))}</span></h3>${outlookRow('Recorded everyday spending',money(check.spent))}${outlookRow('Average per calendar day',money(Math.round(check.spent/check.days)))}${check.previous!==null?outlookRow('Previous '+check.days+' days',money(check.previous))+'<p class="note">'+esc(check.spent===check.previous?'Recorded amounts are unchanged.':money(Math.abs(check.spent-check.previous))+(check.spent<check.previous?' less':' more')+' recorded than the preceding equal period.')+'</p>':'<p class="note">Not enough comparable recording days to establish a change.</p>'}<p class="note">Includes recorded Octopus funding, not actual daily card usage. This review does not reset the outlook.</p></section>`:''}`;
+  return `<section class="sec outlook-detail"><div class="outlook-result"><span>${a.complete?'Final recorded everyday spending':'Month-end outlook'}</span><strong>${money(a.complete?a.spent:a.outlook)}</strong><small>${esc(cycleLabel(a.cycleFrom,a.to))}</small></div>${outlookRow('Original monthly target',a.originalTarget?money(a.originalTarget):'Not set')}${outlookRow(a.complete?'Saved outlook':'Recorded so far',money(a.complete?a.outlook:a.spent))}${outlookRow(a.left<0?'Above outlook':a.complete?'Below outlook':'Remaining in outlook',remaining)}${a.revisions?outlookRow('Initial outlook',money(a.initialOutlook)):''}${outlookStatusHTML(a)}</section>${check?`<section class="sec outlook-check"><h3><span>Weekly check-in</span><span>${esc(shortDate(check.from)+' – '+shortDate(check.to))}</span></h3>${outlookRow('Recorded everyday spending',money(check.spent))}${outlookRow('Average per calendar day',money(Math.round(check.spent/check.days)))}${check.previous!==null?outlookRow('Previous '+check.days+' days',money(check.previous))+'<p class="note">'+esc(check.spent===check.previous?'Recorded amounts are unchanged.':money(Math.abs(check.spent-check.previous))+(check.spent<check.previous?' less':' more')+' recorded than the preceding equal period.')+'</p>':'<p class="note">Not enough comparable recording days to establish a change.</p>'}<p class="note">Includes recorded Octopus funding, not actual daily card usage. This review does not reset the outlook.</p></section>`:''}`;
 }
 function adjustmentPageHTML(){
   if(loading)return '<p class="note">Loading your spending…</p>';
   const m=monthStats(),a=DATA.spendingAdjustment,p=currentAdjustment(),current=a&&p&&a.id===p.id?a:null;
   if(adjustmentDraft)return adjustmentEditor(adjustmentDraft);
-  if(current?.kind==='month')return outlookReviewHTML(current)+`<section class="sec"><div class="acts"><button type="button" class="link" data-act="adj-stop">Stop tracking</button><button type="button" class="btn push" data-act="adj-edit">Revise outlook</button></div><p class="note">Revising changes the outlook, not your original monthly target or recorded expenses. Your daily target is managed separately in Budget settings.</p></section>`;
+  if(current?.kind==='month')return outlookReviewHTML(current)+`<section class="sec outlook-actions"><button type="button" class="btn" data-act="adj-done">Done</button><details><summary>Manage outlook</summary><div class="acts"><button type="button" class="link" data-act="adj-stop">Stop tracking</button><button type="button" class="link ink push" data-act="adj-edit">Edit saved outlook</button></div><p class="note">Changing this reference is optional. Your monthly target, daily target and recorded spending stay unchanged.</p></details></section>`;
   return `<section class="sec outlook-intro"><p class="note">Choose an everyday spending reference for all ${m.daysLeft} remaining days of this financial month. Keep your monthly target unchanged and review progress weekly.</p>${outlookRow('Recorded this month',money(m.everyday))}${outlookRow('Monthly target',m.budget?money(m.budget):'Not set')}${m.budget&&m.left<0?outlookRow('Above target',money(-m.left)):''}${current?.kind==='week'?`<div class="outlook-legacy"><strong>Previous spending reference</strong><p class="note">${esc(cycleLabel(current.from,current.to))} · ${money(current.spent)} recorded / ${money(current.target)} reference. Your existing reference is preserved. Confirm a new outlook to extend planning to month end.</p></div>`:''}<button type="button" class="btn" data-act="adj-new">${current?.kind==='week'?'Plan to month end':'Set outlook'}</button>${current?.kind==='week'&&!current.complete?'<button type="button" class="link" data-act="adj-stop">Stop previous reference</button>':''}</section>${!current&&a?.kind==='month'&&a.complete?'<section class="sec"><h3><span>Previous month review</span></h3></section>'+outlookReviewHTML(a):''}`;
 }
 function startAdjustment(edit=false){
@@ -2557,17 +2570,17 @@ function startAdjustment(edit=false){
   const p=currentAdjustment(),m=monthStats(),a=adjustmentVisible(m),ref=today();
   if(edit&&(!p||p.kind!=='month'||!a))return;
   if(!edit&&p?.kind==='month')return;
-  const daily=edit?(a.dailyRemaining>0?plain(a.dailyRemaining):''):p?.kind==='week'?plain(p.daily):S.settings.dailyBudget>0?plain(S.settings.dailyBudget):'';
-  adjustmentDraft={id:edit?p.id:null,legacyId:!edit&&p?.kind==='week'?p.id:null,cycleFrom:m.first,to:m.last,asOf:ref,baseline:m.everyday,priorOutlook:edit?p.outlook:null,daily,error:''};render();
+  const daily=edit?'':p?.kind==='week'?plain(p.daily):S.settings.dailyBudget>0?plain(S.settings.dailyBudget):'';
+  adjustmentDraft={id:edit?p.id:null,legacyId:!edit&&p?.kind==='week'?p.id:null,cycleFrom:m.first,to:m.last,asOf:ref,baseline:m.everyday,priorOutlook:edit?p.outlook:null,total:edit?plain(p.outlook):'',daily,error:''};render();
 }
 async function saveAdjustment(stop=false){
   if(categoryBusy||loading||view!=='prefs'||prefsPage!=='adjustment')return;
   const d=adjustmentDraft,p=currentAdjustment(),ref=today(),m=monthStats();
   if(stop){if(!p||!confirm('Stop tracking this outlook? Your expenses and monthly target stay unchanged.'))return}
   else if(!d)return;
-  const v=stop?null:outlookPreview(m.everyday,parseMoney(d.daily),m.daysLeft);
+  const v=stop?null:adjustmentDraftPreview(d,m);
   if(!stop&&(!v||d.asOf!==ref||d.cycleFrom!==m.first||d.to!==m.last||d.id&&p?.id!==d.id||!d.id&&p?.kind==='month')){
-    d.error='Enter a positive amount. If the financial period changed, cancel and start again.';render();return
+    d.error='Enter a valid amount. If the financial period changed, cancel and start again.';render();return
   }
   if(!stop&&d.baseline!==m.everyday){d.baseline=m.everyday;d.error='Recorded spending changed. Review the updated outlook before saving.';render();return}
   if(eraseBlocked()){toast('Finish active operations before saving.');return}
@@ -2582,7 +2595,7 @@ async function saveAdjustment(stop=false){
     const item=stop?{...p,stopped:true}:d.id?{...p,outlook:v.outlook,revisions:p.revisions+(p.outlook!==v.outlook?1:0)}:{kind:'month',id:uid(),from:ref,to:m.last,cycleFrom:m.first,outlook:v.outlook,initialOutlook:v.outlook,originalTarget:m.budget,revisions:0,stopped:false};
     const next=previous.filter(x=>x.id!==item.id).map(x=>!stop&&!d.id&&!x.stopped&&x.from<=item.to&&item.from<=x.to?{...x,stopped:true}:x).concat(item);
     if(!validAdjustments(next))throw Error('Invalid outlook.');
-    S.spendingAdjustments=next;if(!stop&&previousDaily==null)S.settings.dailyBudget=parseMoney(d.daily);try{await persist()}catch(e){S.spendingAdjustments=previous;S.settings.dailyBudget=previousDaily;throw e}
+    S.spendingAdjustments=next;if(!stop&&!d.id&&previousDaily==null)S.settings.dailyBudget=parseMoney(d.daily);try{await persist()}catch(e){S.spendingAdjustments=previous;S.settings.dailyBudget=previousDaily;throw e}
     adjustmentDraft=null;await refreshView();toast(stop?'Tracking stopped. Your records are unchanged.':'Month-end outlook saved.');
   }catch(e){if(d)d.error=e.message;toast('Could not save: '+e.message)}finally{categoryBusy=false;render()}
 }
@@ -2594,6 +2607,7 @@ const ACT={
   "prefs-page":el=>openPrefsPage(el.dataset.page),
   "daily-budget-open":()=>{prefsPage="budget";adjustmentDraft=null;if(view==="prefs"){render();$("daily-budget-section")?.scrollIntoView({block:"start"})}else{dailyBudgetJump=true;location.hash="prefs"}},
   "adjustment-open":()=>{adjustmentDraft=null;prefsPage="adjustment";if(view==="prefs"){refreshView();window.scrollTo(0,0)}else location.hash="prefs"},
+  "adj-done":()=>{if(!categoryBusy&&!loading){adjustmentDraft=null;location.hash="today"}},
   "adj-new":()=>startAdjustment(),
   "adj-edit":()=>startAdjustment(true),
   "adj-cancel":()=>{adjustmentDraft=null;render()},
@@ -2672,7 +2686,7 @@ $("main").addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="cap
 $("main").addEventListener("keydown",e=>{if(e.key!=="Enter"||e.target.id!=="cap-name")return;e.preventDefault();
   if(draft.amt.trim()||/\d$/.test(draft.name.trim()))saveCapture();else $("cap-amt")?.focus()});
 $("main").addEventListener("input",e=>{const t=e.target,d=t.dataset;
-  if(adjustmentDraft&&t.id==="adj-daily"){adjustmentDraft.daily=t.value;const preview=$("adj-preview");if(preview)preview.innerHTML=adjustmentPreview(adjustmentDraft);return}
+  if(adjustmentDraft&&(t.id==="adj-daily"||t.id==="adj-total")){adjustmentDraft[t.id==="adj-total"?"total":"daily"]=t.value;const preview=$("adj-preview");if(preview)preview.innerHTML=adjustmentPreview(adjustmentDraft);return}
   if(planDraft&&t.id==="plan-name"){planDraft.name=t.value;return}
   if(planDraft&&t.id==="plan-target"){planDraft.target=t.value;return}
   if(t.id==="category-rename"&&categoryEdit){categoryEdit.name=t.value;return}
