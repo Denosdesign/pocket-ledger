@@ -1119,7 +1119,7 @@ async function refreshView({preservePage=false}={}){
     if(epoch!==loadEpoch)return;
     result.reviewIds=result.review?result.review.map(e=>e.id):await dbAttentionIds();
     if(epoch!==loadEpoch)return;
-    watchRecords(records);DATA={...DATA,...result};loading=false;render();if(dailyBudgetJump&&view==="prefs"&&prefsPage==="budget"){dailyBudgetJump=false;$("daily-budget-section")?.scrollIntoView({block:"start"})}
+    watchRecords(records);DATA={...DATA,...result};loading=false;render();scheduleDailyControlClock();if(dailyBudgetJump&&view==="prefs"&&prefsPage==="budget"){dailyBudgetJump=false;$("daily-budget-section")?.scrollIntoView({block:"start"})}
   }catch(e){if(epoch!==loadEpoch)return;loading=false;storageOK=false;render();toast("Could not load records: "+e.message)}
 }
 async function bootstrap(){
@@ -1641,7 +1641,7 @@ function viewOverview(){const m=monthStats();
 function modelOptionsHTML(){const q=norm(modelQuery),list=models?models.filter(m=>!q||norm(m.id+" "+m.name+(m.inputs?.includes("image")?" image vision":"")).includes(q)).slice(0,8):[];
   return list.map(m=>`<button type="button" data-act="pick-model" data-id="${esc(m.id)}" aria-pressed="${m.id===S.settings.model}"><span>${esc(m.id)}${m.inputs?.includes("image")?`<small style="display:block;color:var(--muted)">Image input</small>`:""}</span><span>${m.p||m.c?`$${(m.p*1e6).toFixed(2)} / $${(m.c*1e6).toFixed(2)} per 1M`:"free"}</span></button>`).join("")||`<p class="empty">No match.</p>`}
 const PREF_PAGES={features:'Optional features',appearance:'Appearance',budget:'Budget & financial month',categories:'Categories',intelligence:'AI & insights',learned:'Learned names',data:'Data & backup',erase:'Erase all data',categoryEdit:'Edit category',categoryOrder:'Category order',plans:'Plans',planEdit:'Edit plan',adjustment:'Rest of month'};
-let dailyBudgetJump=false;
+let dailyBudgetJump=false,dailyControlClock=null;
 let prefsPage='',eraseState=null,eraseBusy=false,importBusy=false,testBusy=false,categoryEdit=null,categoryBusy=false,categoryOrderDraft=null,planDraft=null,adjustmentDraft=null;
 function settingsRow(id,title,detail,ico){return `<button type="button" class="settings-row" data-act="prefs-page" data-page="${id}"><span class="settings-icon">${ico}</span><span class="settings-row-text"><strong>${esc(title)}</strong><small>${esc(detail)}</small></span><svg class="settings-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button>`}
 function prefsIcon(path){return `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`}
@@ -2972,7 +2972,16 @@ async function refreshConsiderImpact(amount,planId=""){
   }catch(err){if(slot.isConnected)slot.textContent="Budget unavailable. You can still save this consideration."}
 }
 
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&dbReady){if(view==="consider"&&!sheet&&!considerDialog&&!loading)render();else syncDecisionTab()}});
+function refreshDailyControlDate(){
+  if(dbReady&&view==="today"&&DATA.todayDate!==today()&&!loading)refreshView({preservePage:true});
+}
+function scheduleDailyControlClock(){
+  clearTimeout(dailyControlClock);
+  if(!dbReady)return;
+  const next=new Date();next.setHours(24,0,0,100);
+  dailyControlClock=setTimeout(()=>{refreshDailyControlDate();scheduleDailyControlClock()},Math.max(100,next.getTime()-Date.now()));
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&dbReady){refreshDailyControlDate();scheduleDailyControlClock();if(view==="consider"&&!sheet&&!considerDialog&&!loading)render();else syncDecisionTab()}});
 // Open the database before showing or changing records; never display a false zero balance.
 bootstrap();
 if(!framed&&/^(https:|http:\/\/localhost)/.test(location.href)){const l=document.createElement("link");l.rel="manifest";l.href="manifest.webmanifest";document.head.appendChild(l);
