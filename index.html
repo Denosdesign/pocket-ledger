@@ -643,12 +643,13 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:max(16px,
 .forecast-scenario-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:14px;line-height:1.4}
 .forecast-scenario-head>span{min-width:0}.forecast-scenario-head small{display:block;font-size:12px;color:var(--muted);margin-top:4px}
 .forecast-scenario-head strong{font-size:18px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
-.forecast-info>summary{position:absolute;right:-5px;top:14px;display:grid;place-items:center;width:34px;height:34px;list-style:none;cursor:pointer;color:var(--muted);border-radius:50%}
-.forecast-info>summary::-webkit-details-marker{display:none}.forecast-info>summary::marker{content:""}
-.forecast-info>summary svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
-.forecast-info[open]>summary{color:var(--accent-ink);background:var(--soft)}
-.forecast-info>summary:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
-.forecast-info>p{margin-top:12px;padding:12px;background:var(--soft);border-radius:10px;line-height:1.55}
+.forecast-info-trigger{position:absolute;right:-5px;top:10px;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;background:none;cursor:pointer;color:var(--muted);border-radius:50%}
+.forecast-info-trigger svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
+.forecast-info-trigger[aria-expanded="true"]{color:var(--accent-ink)}
+.forecast-info-trigger:focus-visible{outline:2px solid var(--accent-ink);outline-offset:1px}
+.forecast-info-panel{position:fixed;inset:auto;margin:0;z-index:35;width:min(310px,calc(100vw - 32px));max-width:calc(100vw - 32px);box-sizing:border-box;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);box-shadow:0 6px 26px rgba(0,0,0,.13);font-size:12px;line-height:1.6;overflow:auto;overscroll-behavior:contain}
+.forecast-info-panel[hidden]{display:none!important}.forecast-info-panel p{margin:0}
+.forecast-info-panel::backdrop{background:transparent}
 </style>
 </head>
 <body>
@@ -1750,6 +1751,7 @@ function viewPrefs(){const s=S.settings;
 
 const RENDER={today:viewToday,receipt:viewReceipt,review:viewReview,consider:viewConsider,overview:viewOverview,prefs:viewPrefs};
 function render(){
+  closeForecastInfo();
   const a=document.activeElement,id=a&&a.id&&$("main").contains(a)?a.id:null;let s0=null,s1=null;try{s0=a.selectionStart;s1=a.selectionEnd}catch{}
   const y=window.scrollY;$("main").innerHTML=bootError?`${masthead()}<section class="storage-error" role="alert"><strong>Records unavailable</strong><p>${esc(bootError)}</p><p>Your original browser data has not been deleted. Please do not clear Safari or uninstall the app until you have a backup.</p></section>`:
     !dbReady||loading?`${masthead()}<p class="loading-ledger" role="status">Loading your records…</p>`:RENDER[view]();
@@ -2402,12 +2404,38 @@ function dailyTargetScenario(a,target=S.settings.dailyBudget){
   if(!Number.isSafeInteger(amount)||!Number.isSafeInteger(additional))return null;
   return {amount,actual,additional,days,target};
 }
+function forecastPopoverPosition(anchor,panel,viewport){
+ const gap=8,pad=12,vx=viewport.left,vy=viewport.top,right=vx+viewport.width,bottom=vy+viewport.height;
+ const left=Math.max(vx+pad,Math.min(anchor.right-panel.width,right-pad-panel.width));
+ const below=bottom-pad-anchor.bottom-gap,above=anchor.top-gap-vy-pad;
+ const top=below>=panel.height||below>=above?anchor.bottom+gap:anchor.top-gap-panel.height;
+ return {left,top:Math.max(vy+pad,Math.min(top,bottom-pad-panel.height))};
+}
+function closeForecastInfo(restoreFocus=false){
+ const panel=$("forecast-info-panel"),trigger=$("forecast-info-trigger");
+ if(!panel||panel.hidden)return;
+ if(typeof panel.hidePopover==="function"&&panel.matches(":popover-open"))panel.hidePopover();
+ panel.hidden=true;trigger?.setAttribute("aria-expanded","false");
+ if(restoreFocus)trigger?.focus({preventScroll:true});
+}
+function toggleForecastInfo(trigger){
+ const panel=$("forecast-info-panel");if(!panel)return;
+ if(!panel.hidden){closeForecastInfo();return}
+ const vv=window.visualViewport,viewport={left:vv?.offsetLeft||0,top:vv?.offsetTop||0,width:vv?.width||window.innerWidth,height:vv?.height||window.innerHeight};
+ panel.style.visibility="hidden";panel.style.maxHeight=Math.max(0,viewport.height-24)+"px";panel.hidden=false;
+ if(typeof panel.showPopover==="function"){
+   try{panel.showPopover()}catch{panel.removeAttribute("popover")}
+ }else panel.removeAttribute("popover");
+ const position=forecastPopoverPosition(trigger.getBoundingClientRect(),panel.getBoundingClientRect(),viewport);
+ panel.style.left=position.left+"px";panel.style.top=position.top+"px";panel.style.visibility="";
+ trigger.setAttribute("aria-expanded","true");
+}
 function forecastSectionHTML(a){
   const f=a.forecast,scenario=dailyTargetScenario(a);
   const comparison=f&&scenario?f.amount-scenario.amount:null;
   const status=f?(a.spendingAdjustment?.kind==="month"?"This estimate is separate from your chosen outlook.":S.settings.budget?(f.amount>S.settings.budget?"Above the everyday target.":"Within the everyday target."):"No everyday target set."):"";
   const info=[f?.method,status,"Excludes separate plans. Estimates recorded payments, not actual consumption. Octopus funding dates may differ from use dates; excludes unknown future bills.",scenario?"The daily target scenario adds the full daily target for each remaining day from tomorrow to the end of the financial month. Both figures include recorded everyday spending so far, but not any further unlogged spending today. The scenario is conditional, not a prediction or a change to your saved outlook.":""].filter(Boolean).join(" ");
-  return `<section class="sec forecast-section"><h3><span>Everyday spending forecast</span></h3>${f?`<strong class="smart-number">${money(f.amount)}</strong><p class="forecast-caption">${daysBetween(a.to,cycleBounds(a.to).last)>1?"Based on current spending patterns":"Recorded everyday spending so far"}</p>`:`<p class="note">Not enough recorded spending yet for a useful estimate.</p>`}${scenario?`<div class="forecast-scenario"><div class="forecast-scenario-head"><span>If you maintain your daily target<small>${money(scenario.target)} a day · from tomorrow</small></span><strong>${money(scenario.amount)}</strong></div>${comparison!==null&&comparison>0?`<p class="forecast-caption">${money(comparison)} below current forecast</p>`:comparison!==null&&comparison<0?`<p class="forecast-caption">${money(-comparison)} above current forecast</p>`:""}</div>`:""}<details class="forecast-info"><summary aria-label="About spending forecast" title="About spending forecast"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6.2h.01"/></svg></summary><p class="note">${esc(info)}</p></details></section>`;
+  return `<section class="sec forecast-section"><h3><span>Everyday spending forecast</span></h3>${f?`<strong class="smart-number">${money(f.amount)}</strong><p class="forecast-caption">${daysBetween(a.to,cycleBounds(a.to).last)>1?"Based on current spending patterns":"Recorded everyday spending so far"}</p>`:`<p class="note">Not enough recorded spending yet for a useful estimate.</p>`}${scenario?`<div class="forecast-scenario"><div class="forecast-scenario-head"><span>If you maintain your daily target<small>${money(scenario.target)} a day · from tomorrow</small></span><strong>${money(scenario.amount)}</strong></div>${comparison!==null&&comparison>0?`<p class="forecast-caption">${money(comparison)} below current forecast</p>`:comparison!==null&&comparison<0?`<p class="forecast-caption">${money(-comparison)} above current forecast</p>`:""}</div>`:""}<button type="button" class="forecast-info-trigger" id="forecast-info-trigger" data-act="forecast-info" aria-label="About spending forecast" aria-expanded="false" aria-controls="forecast-info-panel"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6.2h.01"/></svg></button><div class="forecast-info-panel" id="forecast-info-panel" role="region" aria-label="About spending forecast" popover="auto" hidden><p>${esc(info)}</p></div></section>`;
 }
 function insightsHTML(){const a=DATA.analytics;if(!a)return '';const p=a.previous,c=a.current,diff=c.spent-p.spent,percent=a.comparable&&p.spent>0?Math.round(diff/p.spent*100):null;
   const cache=S.insightCache,hit=cache&&cache.key===insightKey(a)&&typeof cache.text==='string';const top=Object.entries(c.categories).sort((x,y)=>y[1]-x[1])[0];
@@ -2629,6 +2657,7 @@ async function saveAdjustment(stop=false){
 }
 
 const ACT={
+  "forecast-info":el=>toggleForecastInfo(el),
   "consider-open":()=>{if(S.settings.considerEnabled)location.hash="consider"},
   "consider-new":()=>openConsider("new"),
   "consider-detail":el=>openConsider("detail",el.dataset.id),
@@ -2709,6 +2738,13 @@ const ACT={
 
 };
 
+document.addEventListener("pointerdown",e=>{const panel=$("forecast-info-panel"),trigger=$("forecast-info-trigger");if(panel&&!panel.hidden&&!panel.contains(e.target)&&!trigger?.contains(e.target))closeForecastInfo()},true);
+document.addEventListener("focusin",e=>{const panel=$("forecast-info-panel"),trigger=$("forecast-info-trigger");if(panel&&!panel.hidden&&!panel.contains(e.target)&&!trigger?.contains(e.target))closeForecastInfo()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("forecast-info-panel")&&!$("forecast-info-panel").hidden){e.preventDefault();closeForecastInfo(true)}});
+window.addEventListener("scroll",()=>closeForecastInfo(),{passive:true});
+window.addEventListener("resize",()=>closeForecastInfo(),{passive:true});
+window.visualViewport?.addEventListener("resize",()=>closeForecastInfo(),{passive:true});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)closeForecastInfo()});
 $("main").addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(!el||eraseBusy||categoryBusy)return;e.preventDefault();ACT[el.dataset.act]?.(el)});
 $("main").addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="cap")saveCapture()});
 $("main").addEventListener("keydown",e=>{if(e.key!=="Enter"||e.target.id!=="cap-name")return;e.preventDefault();
