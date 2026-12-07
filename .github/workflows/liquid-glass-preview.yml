@@ -23,12 +23,13 @@ jobs:
           test -s glass-assets/ledger-glass.js
           test -s glass-assets/ledger-glass.css
           node --check glass-assets/ledger-glass.js
-          test "$(find glass-assets -maxdepth 1 -type f | wc -l)" -eq 2
+          find glass-assets -name '*.js' -exec node --check {} \;
+          node scripts/prepare-pwa.mjs
       - name: Commit static assets to preview branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f glass-assets/ledger-glass.js glass-assets/ledger-glass.css package-lock.json
+          git add -f glass-assets package-lock.json sw.js
           if ! git diff --cached --quiet; then
             git commit -m "Build local Liquid Glass assets for static Pages"
             git push origin HEAD:liquid-glass-preview
