@@ -10,8 +10,8 @@ Layout: https://liquidglass.onemorethink.dev/docs/layout
 Run with Node 22.12+:
 ```sh
 npm install
-npm run dev
 npm run build
+npm run dev
 npm run preview
 ```
 
@@ -19,9 +19,7 @@ The first slice uses the official GlassButton for Settings, the Today metric swi
 Forecast information, and the primary expense recording controls. Existing controls stay
 as fallback. The app retains its native navigation, receipt picker, and add button gestures.
 Tailwind's preflight is intentionally not loaded. The engine is bundled locally;
-no runtime CDN is required. The build copies PWA assets and caches the hashed bundle.
+no runtime CDN is required. The build emits local static JavaScript and CSS in glass-assets/. Both files are included in the original service worker shell.
 
 Test on a separate origin before deployment, with sample data or a deliberately imported backup.
-Do not deploy this experimental branch to the existing production PWA until the build,
-iOS WebGL/CSS fallback, offline reload, focus, dismiss behaviour, receipt picker and add gestures
-have been verified. A separate origin has its own IndexedDB, as expected.
+The owner approved deployment after backing up the ledger. The production URL and database schema remain the same. Build verification does not substitute for iPhone interaction and performance testing. A separate origin has its own IndexedDB, as expected.
