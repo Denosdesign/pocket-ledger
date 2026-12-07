@@ -1,0 +1,16 @@
+/* No Tailwind preflight: the existing Ledger stylesheet owns typography and layout. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./components/liquid-glass";
+@source "./glass-preview.jsx";
+@custom-variant dark (&:where(:root[data-mode="dark"] *, :root[data-glass-theme="dark"] *));
+.ledger-glass-slot { display: inline-flex; flex: none; align-items: center; justify-content: center; }
+.ledger-glass-slot[hidden], [data-ledger-glass-fallback][hidden] { display: none !important; }
+.ledger-glass-slot--primary { margin-left: auto; }
+.ledger-glass-slot--forecast { position: absolute; right: -5px; top: 10px; }
+.ledger-glass-icon { color: var(--ink); text-decoration: none; }
+.ledger-glass-icon[aria-current="page"] { color: var(--accent-ink); }
+.ledger-glass-icon svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ledger-glass-primary { background-color: var(--accent); color: var(--button-ink); }
+.ledger-glass-primary:disabled { opacity: .45; }
