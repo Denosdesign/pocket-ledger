@@ -6,5 +6,10 @@ export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  build: { target: 'es2022' }
+  build: {
+    target: 'es2022',
+    outDir: 'glass-assets',
+    emptyOutDir: true,
+    lib: { entry: fileURLToPath(new URL('./src/glass-preview.jsx', import.meta.url)), formats: ['es'], fileName: () => 'ledger-glass.js', cssFileName: 'ledger-glass' }
+  }
 });
