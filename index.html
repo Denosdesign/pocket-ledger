@@ -3076,8 +3076,9 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&dbReady){
 // Open the database before showing or changing records; never display a false zero balance.
 bootstrap();
 if(!framed&&/^(https:|http:\/\/localhost)/.test(location.href)){const l=document.createElement("link");l.rel="manifest";l.href="manifest.webmanifest";document.head.appendChild(l);
-  if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}
+  if("serviceWorker" in navigator&&!["localhost","127.0.0.1"].includes(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{})}
 route();
 </script>
+<script type="module" src="./src/glass-preview.jsx"></script>
 </body>
 </html>
