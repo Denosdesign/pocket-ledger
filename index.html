@@ -652,6 +652,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:max(16px,
 .forecast-info-panel::backdrop{background:transparent}
 .expense-details-input{display:block;width:100%;min-height:58px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;resize:vertical;box-sizing:border-box;font:inherit;font-size:16px}.ledger-description>.expense-detail{white-space:pre-wrap}
 </style>
+<link rel="stylesheet" href="./glass-assets/ledger-glass.css">
 </head>
 <body>
 <main class="app" id="main"></main>
@@ -3079,6 +3080,6 @@ if(!framed&&/^(https:|http:\/\/localhost)/.test(location.href)){const l=document
   if("serviceWorker" in navigator&&!["localhost","127.0.0.1"].includes(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{})}
 route();
 </script>
-<script type="module" src="./src/glass-preview.jsx"></script>
+<script type="module" src="./glass-assets/ledger-glass.js"></script>
 </body>
 </html>
