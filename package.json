@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build && node scripts/prepare-pwa.mjs",
-    "preview": "vite preview"
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite --host 127.0.0.1"
   },
   "dependencies": {
     "@ui-sdk/core": "0.1.0-beta.13",
