@@ -1,10 +1,13 @@
-name: Liquid Glass preview build
+name: Build static Liquid Glass assets
 on:
   push:
     branches: [liquid-glass-preview]
+    paths-ignore:
+      - 'glass-assets/**'
+      - 'package-lock.json'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,7 +18,18 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: npm run build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: liquid-glass-preview
-          path: dist/
+      - name: Check static output
+        run: |
+          test -s glass-assets/ledger-glass.js
+          test -s glass-assets/ledger-glass.css
+          node --check glass-assets/ledger-glass.js
+          test "$(find glass-assets -maxdepth 1 -type f | wc -l)" -eq 2
+      - name: Commit static assets to preview branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f glass-assets/ledger-glass.js glass-assets/ledger-glass.css package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Build local Liquid Glass assets for static Pages"
+            git push origin HEAD:liquid-glass-preview
+          fi
