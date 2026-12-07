@@ -94,9 +94,10 @@ function syncTheme() {
 }
 function reconcile() {
   for (const [native,{root,slot}] of mounts) {
-    if (!native.isConnected || !slot.isConnected) { mounts.delete(native); root.unmount(); slot.remove(); }
+    if (!native.isConnected || !slot.isConnected || matchMedia('(prefers-reduced-transparency: reduce)').matches) { mounts.delete(native); root.unmount(); slot.remove(); }
   }
   syncTheme();
+  if (matchMedia('(prefers-reduced-transparency: reduce)').matches) return;
   document.querySelectorAll(selector).forEach(enhance);
 }
 let scheduled = false;
@@ -111,4 +112,5 @@ const observer = new MutationObserver(records => {
 observer.observe(document.body, {childList:true, subtree:true});
 observer.observe(document.documentElement, {attributes:true,attributeFilter:['data-mode']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',syncTheme);
+matchMedia('(prefers-reduced-transparency: reduce)').addEventListener('change',schedule);
 reconcile();
