@@ -14,3 +14,10 @@
 .ledger-glass-icon svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ledger-glass-primary { background-color: var(--accent); color: var(--button-ink); }
 .ledger-glass-primary:disabled { opacity: .45; }
+
+/* The dock uses the upstream GlassLayer as a non-interactive backdrop. Existing links and gestures remain native. */
+.tabs .ledger-glass-dock{position:absolute;inset:-1px;border-radius:inherit;isolation:isolate;pointer-events:none;z-index:0}
+.tabs nav{position:relative;z-index:1}
+.tabs:has(>.ledger-glass-dock[data-glass-ready]){background:transparent!important;border-color:transparent!important;box-shadow:0 10px 26px var(--shadow)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.tabs:has(>.ledger-glass-dock[data-glass-ready])::before{display:none}
+.tabs:has(>.ledger-glass-dock[data-glass-ready]) a{color:var(--ink)}
