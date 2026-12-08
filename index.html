@@ -652,7 +652,6 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:max(16px,
 .forecast-info-panel::backdrop{background:transparent}
 .expense-details-input{display:block;width:100%;min-height:58px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;resize:vertical;box-sizing:border-box;font:inherit;font-size:16px}.ledger-description>.expense-detail{white-space:pre-wrap}
 </style>
-<link rel="stylesheet" href="./glass-assets/ledger-glass.css">
 </head>
 <body>
 <main class="app" id="main"></main>
@@ -1686,7 +1685,7 @@ function settingsHome(){const s=S.settings;
     ${settingsRow('intelligence','AI & insights',(aiReady()?'Connected':'Not connected')+' · '+INSIGHT_LANGUAGES[s.insightLanguage].label,prefsIcon('<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/>'))}
   </div><div class="settings-group-label">Storage</div><div class="settings-group">
     ${settingsRow('data','Data & backup',storageOK?'Stored on this device':'Storage error',prefsIcon('<path d="M4 7h16v13H4zM3 4h18v3H3zm6 7h6"/>'))}
-  </div>${typeof homeGuideHTML==='function'?homeGuideHTML(true):''}<p class="note" style="text-align:center;margin-top:24px">Liquid Glass · 2<br><span id="glass-render-status">Glass bundle not loaded</span></p>${foot()}`;
+  </div>${typeof homeGuideHTML==='function'?homeGuideHTML(true):''}${foot()}`;
 }
 function prefsBack(){if(eraseBusy||categoryBusy)return;prefsPage=prefsPage==='erase'?'data':prefsPage==='planEdit'?'plans':['categoryEdit','categoryOrder'].includes(prefsPage)?'categories':'';planDraft=null;adjustmentDraft=null;eraseState=null;categoryEdit=null;categoryOrderDraft=null;backupText='';render();window.scrollTo(0,0)}
 function openPrefsPage(id){if(eraseBusy||categoryBusy||!Object.hasOwn(PREF_PAGES,id)||id==='erase')return;prefsPage=id;backupText='';if(id==='plans'||id==='adjustment')refreshView();else render();window.scrollTo(0,0)}
@@ -3077,9 +3076,8 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&dbReady){
 // Open the database before showing or changing records; never display a false zero balance.
 bootstrap();
 if(!framed&&/^(https:|http:\/\/localhost)/.test(location.href)){const l=document.createElement("link");l.rel="manifest";l.href="manifest.webmanifest";document.head.appendChild(l);
-  if("serviceWorker" in navigator&&!["localhost","127.0.0.1"].includes(location.hostname))navigator.serviceWorker.register("sw.js").catch(()=>{})}
+  if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}
 route();
 </script>
-<script type="module" src="./glass-assets/ledger-glass.js"></script>
 </body>
 </html>
