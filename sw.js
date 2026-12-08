@@ -1,4 +1,4 @@
-const CACHE = "pocket-ledger-glass-a56f62125725";
+const CACHE = "pocket-ledger-glass-a080adb22878";
 const SHELL = ["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png","./glass-assets/announce-Bi43bjec.js","./glass-assets/ledger-glass.css","./glass-assets/ledger-glass.js"];
 
 self.addEventListener("install", event => {
