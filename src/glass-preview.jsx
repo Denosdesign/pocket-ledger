@@ -1,5 +1,6 @@
 import React, { useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
+import { GlassLayer } from './components/liquid-glass/glass-layer';
 import { GlassButton } from './components/liquid-glass/glass-button';
 import './glass.css';
 
@@ -15,6 +16,35 @@ const selector = [
   '#sheet-root button.btn[data-sact="smart-parse"]'
 ].join(',');
 const mounts = new Map();
+let navigation = null;
+const transparency = matchMedia('(prefers-reduced-transparency: reduce)');
+function syncNavigation() {
+  const tabs = document.querySelector('.tabs');
+  if (!tabs || transparency.matches) {
+    if (navigation) { navigation.root.unmount(); navigation.host.remove(); navigation = null; }
+    return;
+  }
+  if (navigation?.host.isConnected) return;
+  if (navigation) navigation.root.unmount();
+  const host = document.createElement('div');
+  host.className = 'ledger-glass-dock';
+  host.setAttribute('data-glass-host','');
+  host.setAttribute('aria-hidden','true');
+  tabs.prepend(host);
+  const root = createRoot(host, {onUncaughtError(error) {
+    console.warn('Liquid Glass dock fallback', error);
+    host.dataset.glassError = 'true';
+    host.removeAttribute('data-glass-ready');
+  }});
+  navigation = {host, root};
+  root.render(<GlassLayer material="clear" tint={0.35} blur={1.5} swell={false} pull={false} except=".tabs" />);
+}
+function reportGlassStatus() {
+  const status = document.getElementById('glass-render-status');
+  if (!status) return;
+  const text = transparency.matches ? 'Reduced transparency · system fallback' : navigation?.host.hasAttribute('data-glass-ready') ? 'WebGL glass active' : navigation?.host.hasAttribute('data-glass-error') ? 'Glass renderer error · standard appearance' : 'Standard appearance · glass not active';
+  if (status.textContent !== text) status.textContent = text;
+}
 const failed = new WeakSet();
 
 function modeFor(native) {
@@ -97,6 +127,8 @@ function reconcile() {
     if (!native.isConnected || !slot.isConnected || matchMedia('(prefers-reduced-transparency: reduce)').matches) { mounts.delete(native); root.unmount(); slot.remove(); }
   }
   syncTheme();
+  syncNavigation();
+  reportGlassStatus();
   if (matchMedia('(prefers-reduced-transparency: reduce)').matches) return;
   document.querySelectorAll(selector).forEach(enhance);
 }
@@ -109,7 +141,7 @@ function schedule() {
 const observer = new MutationObserver(records => {
   if (records.some(record => record.type === 'attributes' || !record.target.closest?.('.ledger-glass-slot'))) schedule();
 });
-observer.observe(document.body, {childList:true, subtree:true});
+observer.observe(document.body, {childList:true, subtree:true, attributes:true, attributeFilter:['data-glass-ready','data-glass-error']});
 observer.observe(document.documentElement, {attributes:true,attributeFilter:['data-mode']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',syncTheme);
 matchMedia('(prefers-reduced-transparency: reduce)').addEventListener('change',schedule);
