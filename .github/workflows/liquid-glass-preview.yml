@@ -6,6 +6,9 @@ on:
       - 'glass-assets/**'
       - 'package-lock.json'
   workflow_dispatch:
+concurrency:
+  group: liquid-glass-preview
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -25,6 +28,45 @@ jobs:
           node --check glass-assets/ledger-glass.js
           find glass-assets -name '*.js' -exec node --check {} \;
           node scripts/prepare-pwa.mjs
+      - name: Browser smoke test
+        run: |
+          npm install --prefix /tmp/ledger-smoke --no-audit --no-fund playwright-core
+          node --input-type=module <<'JS'
+          import { chromium } from '/tmp/ledger-smoke/node_modules/playwright-core/index.mjs';
+          import { createServer } from 'node:http';
+          import { readFile } from 'node:fs/promises';
+          import { resolve, extname } from 'node:path';
+          const server=createServer(async(req,res)=>{
+            try {
+              const pathname=new URL(req.url,'http://127.0.0.1').pathname;
+              const path=resolve('.'+(pathname==='/'?'/index.html':pathname));
+              if(!path.startsWith(process.cwd()+'/')) throw Error('Invalid path');
+              const body=await readFile(path);
+              res.writeHead(200,{'Content-Type':({'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'})[extname(path)]||'application/octet-stream'});
+              res.end(body);
+            } catch {res.writeHead(404);res.end();}
+          });
+          await new Promise(r=>server.listen(4173,'127.0.0.1',r));
+          let browser;
+          try {
+            browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+            const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log(m.type()+': '+m.text())});
+            await page.goto('http://127.0.0.1:4173/');
+            await page.waitForSelector('.ledger-glass-dock[data-glass-ready]',{timeout:20000});
+            const dock=await page.locator('.ledger-glass-dock canvas').evaluate(c=>({width:c.width,height:c.height,visible:c.getBoundingClientRect().width>0}));
+            if(!dock.visible||!dock.width||!dock.height)throw Error('Glass dock has no visible canvas');
+            await page.locator('#new-tab').click();
+            await page.waitForSelector('#sheet-root .sheet',{timeout:5000});
+            await page.locator('#sheet-root [data-sact="cancel"]').click();
+            await page.locator('.tabs a[data-tab="receipt"]').click();
+            await page.waitForFunction(()=>location.hash==='#receipt');
+            await page.goto('http://127.0.0.1:4173/#prefs');
+            await page.waitForFunction(()=>document.getElementById('glass-render-status')?.textContent==='WebGL glass active');
+            if(errors.length)throw Error(errors.join('; '));
+            console.log('Browser smoke test passed: WebGL dock',JSON.stringify(dock),'new expense, receipt navigation and runtime status.');
+          } finally {await browser?.close();server.close();}
+          JS
       - name: Commit static assets to preview branch
         run: |
           git config user.name "github-actions[bot]"
