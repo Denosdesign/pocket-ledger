@@ -1686,7 +1686,7 @@ function settingsHome(){const s=S.settings;
     ${settingsRow('intelligence','AI & insights',(aiReady()?'Connected':'Not connected')+' · '+INSIGHT_LANGUAGES[s.insightLanguage].label,prefsIcon('<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/>'))}
   </div><div class="settings-group-label">Storage</div><div class="settings-group">
     ${settingsRow('data','Data & backup',storageOK?'Stored on this device':'Storage error',prefsIcon('<path d="M4 7h16v13H4zM3 4h18v3H3zm6 7h6"/>'))}
-  </div>${typeof homeGuideHTML==='function'?homeGuideHTML(true):''}${foot()}`;
+  </div>${typeof homeGuideHTML==='function'?homeGuideHTML(true):''}<p class="note" style="text-align:center;margin-top:24px">Liquid Glass · 2<br><span id="glass-render-status">Glass bundle not loaded</span></p>${foot()}`;
 }
 function prefsBack(){if(eraseBusy||categoryBusy)return;prefsPage=prefsPage==='erase'?'data':prefsPage==='planEdit'?'plans':['categoryEdit','categoryOrder'].includes(prefsPage)?'categories':'';planDraft=null;adjustmentDraft=null;eraseState=null;categoryEdit=null;categoryOrderDraft=null;backupText='';render();window.scrollTo(0,0)}
 function openPrefsPage(id){if(eraseBusy||categoryBusy||!Object.hasOwn(PREF_PAGES,id)||id==='erase')return;prefsPage=id;backupText='';if(id==='plans'||id==='adjustment')refreshView();else render();window.scrollTo(0,0)}
