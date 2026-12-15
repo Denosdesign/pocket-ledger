@@ -653,19 +653,41 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:max(16px,
 .expense-details-input{display:block;width:100%;min-height:58px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;resize:vertical;box-sizing:border-box;font:inherit;font-size:16px}.ledger-description>.expense-detail{white-space:pre-wrap}
 .octopus-linked-list{grid-column:1/-1;display:grid;gap:8px;margin:4px 0 0 10px;padding:3px 0 2px 11px;border-left:1px solid var(--line);text-align:left}.octopus-linked{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px}.octopus-linked>span:first-child{display:grid;gap:2px;min-width:0}.octopus-linked-name{font-size:13px;color:var(--ink);overflow-wrap:anywhere}.octopus-linked-value{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}.octopus-linked .meta{font-size:11px}
 
-/* Today prioritises recorded spending and the transaction list, not monthly budget management. */
-.spending-hero .daily-control{margin-top:14px;padding-top:12px}
-.spending-hero .daily-control-head{gap:8px;flex-wrap:wrap;align-items:center}
-.spending-hero .daily-control-target{margin-left:auto;color:var(--ink)}
-.spending-hero .daily-control-target svg{color:var(--muted)}
-.spending-hero .daily-control .meter{margin-top:7px;height:4px}
-.spending-hero .daily-control-detail{margin-top:5px;font-size:12px}
-.spending-hero .daily-control-detail>span:first-child{color:var(--accent-ink)}
-.spending-hero+.today-history{margin-top:24px}
-.today-budget-position{margin-top:32px}
-.today-budget-position>h3{font-size:16px;font-weight:500;color:var(--ink);margin:0 0 12px}
-.today-budget-position .budget-target{margin:0;padding:0;border-top:0}
-@media(max-width:340px){.spending-hero .daily-control-head{font-size:12px}.spending-hero .daily-control-detail{font-size:11px}}
+/* Today: one spending summary, two independent control horizons. */
+.spending-hero .hero-title{font-size:clamp(30px,8vw,38px)}
+.spending-hero .fig:not(.long):not(.longer){font-size:clamp(68px,22vw,92px)}
+.spending-hero .fig{margin-top:8px}
+.spending-hero .cycle-range{margin-top:4px}
+.today-control-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:20px;padding:15px 0 13px;border-block:1px solid var(--line);gap:14px;align-items:stretch}
+.today-control-cell{display:flex;flex-direction:column;min-width:0;gap:5px;text-align:left;color:var(--ink);padding:0;background:none;border:0}
+.today-control-cell+.today-control-cell{border-left:1px solid var(--line);padding-left:14px}
+button.today-control-cell{cursor:pointer}
+.today-control-label{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:12px;font-weight:500;line-height:1.35}
+.today-control-label svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;color:var(--muted)}
+.today-control-number{display:block;font:400 clamp(24px,7vw,34px)/1.08 var(--display);letter-spacing:-.025em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.today-control-status{font-size:12px;line-height:1.35;color:var(--muted)}
+.today-control-cell.is-over .today-control-number,.today-control-cell.is-over .today-control-status{color:var(--warn)}
+.today-control-cell.is-daily.is-within .today-control-number{color:var(--today-positive)}
+:root{--today-positive:#286b50;--today-positive-track:#509879}
+:root[data-mode="dark"]{--today-positive:#91d5b0;--today-positive-track:#75b99b}
+@media(prefers-color-scheme:dark){:root[data-mode="system"]{--today-positive:#91d5b0;--today-positive-track:#75b99b}}
+.today-track{display:block;position:relative;height:7px;border-radius:3px;background:var(--soft);margin-top:4px;overflow:visible}
+.today-track-fill,.today-track-excess{display:block;position:absolute;top:0;bottom:0;left:0;background:var(--accent);border-radius:3px}
+.is-daily.is-within .today-track-fill{background:var(--today-positive-track)}
+.is-over .today-track-fill{background:var(--accent);border-radius:3px 0 0 3px}
+.today-track-excess{background:var(--warn);border-radius:0 3px 3px 0}
+.today-track-marker{position:absolute;top:-2px;bottom:-2px;width:2px;transform:translateX(-50%);background:var(--ink);border-radius:1px}
+.today-control-context{display:block;color:var(--muted);font-size:11px;line-height:1.4;overflow-wrap:anywhere;margin-top:3px}
+.today-control-context strong{color:var(--ink);font-weight:500}
+.today-plan-note{display:flex;justify-content:space-between;gap:8px;margin:9px 0 0;color:var(--muted);font-size:12px;line-height:1.4}
+.today-plan-note strong{color:var(--ink);font-weight:500}
+.spending-hero .outlook-entry{border:0;margin-top:5px;padding:4px 0;min-height:40px;font-size:12px}
+.spending-hero .outlook-entry small{font-size:11px}
+.spending-hero+.today-history{margin-top:19px}
+.today-history .section-head{margin-bottom:10px}
+.today-history .empty-receipt{padding:19px 10px 22px}
+.today-history .empty-receipt-mark{width:34px;height:34px;margin-bottom:8px;border-radius:11px;font-size:22px}
+@media(max-width:340px){.today-control-grid{gap:10px}.today-control-cell+.today-control-cell{padding-left:10px}.today-control-label,.today-control-status{font-size:11px}.today-control-context{font-size:10px}}
 </style>
 </head>
 <body>
@@ -1682,10 +1704,23 @@ function dailyControl(target,spent){
  const left=enabled?target-spent:null;
  return {enabled,target:enabled?target:null,spent,left,used:enabled?Math.max(0,Math.min(100,spent/target*100)):0};
 }
-function dailyControlHTML(spent){
- const d=dailyControl(S.settings.dailyBudget,spent);
- const right=d.enabled?money(d.spent)+" / "+money(d.target):"Set daily target";
- return `<button type="button" class="daily-control" data-act="daily-budget-open" aria-label="${esc(d.enabled?"Edit daily target":"Set daily target")}"><span class="daily-control-head"><span>Today’s everyday spending</span><span class="daily-control-target">${d.enabled?`<strong>${esc(right)}</strong>`:`<strong>${money(d.spent)}</strong>`}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></span></span>${d.enabled?`<span class="meter" role="img" aria-label="${esc(money(d.spent)+" of "+money(d.target)+" daily target")}"><i style="width:${d.used}%"></i></span>`:""}<span class="daily-control-detail"><span>${d.enabled?d.left<0?money(-d.left)+" above today’s target":money(d.left)+" left today":esc(right)}</span>${d.enabled?`<span>Daily target</span>`:""}</span></button>`;
+function todayControlTrack(spent,target){
+  if(!(target>0))return "";
+  const actual=Math.max(0,spent),scale=Math.max(actual,target);
+  const used=actual/scale*100,limit=target/scale*100,base=Math.min(used,limit);
+  return `<span class="today-track" aria-hidden="true"><i class="today-track-fill" style="width:${base}%"></i>${actual>target?`<i class="today-track-excess" style="left:${limit}%;width:${100-limit}%"></i>`:""}<i class="today-track-marker" style="left:${limit}%"></i></span>`;
+}
+function todayControlCell(spent,target,daily=false){
+  const d=dailyControl(target,spent),over=d.enabled&&d.left<0;
+  const label=daily?"Daily target":"Monthly target",status=!d.enabled?(daily?"Set daily target":"No target set"):over?(daily?"Above today’s target":"Above monthly target"):d.left===0?"At target":daily?"Left today":"Left this month";
+  const amount=d.enabled?Math.abs(d.left):d.spent;
+  const cls="today-control-cell "+(daily?"is-daily ":"")+(over?"is-over":d.enabled?"is-within":"is-unset");
+  const arrow=daily?'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>':"";
+  const body=`<span class="today-control-label">${label}${arrow}</span><strong class="today-control-number">${money(amount)}</strong><span class="today-control-status">${status}</span>${todayControlTrack(d.spent,d.target)}<span class="today-control-context"><strong>${money(d.spent)}</strong> spent${d.enabled?" / "+money(d.target):""}</span>`;
+  return daily?`<button type="button" class="${cls}" data-act="daily-budget-open">${body}<span class="sr">${d.enabled?"Edit daily target":"Set daily target"}</span></button>`:`<div class="${cls}">${body}</div>`;
+}
+function todayControlHTML(m,spent){
+  return `<div class="today-control-grid" aria-label="Independent everyday spending targets">${todayControlCell(m.everyday,m.budget)}${todayControlCell(spent,S.settings.dailyBudget,true)}</div>${m.separate!==0?`<p class="today-plan-note"><span>Planned spending this month</span><strong>${money(m.separate)}</strong></p>`:""}${adjustmentHomeHTML(m)}`;
 }
 function viewToday(){const t=today(),tot=DATA.todaySpent,m=monthStats(),todays=DATA.todayEntries;
   const cumulative=homeMetric==="month",metricTitle=cumulative?"This month":"Today";
@@ -1697,7 +1732,7 @@ function viewToday(){const t=today(),tot=DATA.todaySpent,m=monthStats(),todays=D
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15l-3-3m3 3-3 3M20 17H5l3-3m-3 3 3 3"/></svg>
       </button></div>
     <div class="metric-value" aria-live="polite">${fig(cumulative?m.spent:tot)}</div>
-    <p class="sub cycle-range">${cumulative?esc(m.name):esc(shortDate(t))+" · Today’s total"}</p>${dailyControlHTML(DATA.todayEveryday??todays.reduce((sum,e)=>SPEND.has(e.type)&&!isSeparate(e)?sum+e.amount:sum,0))}
+    <p class="sub cycle-range">${cumulative?esc(m.name):esc(shortDate(t))+" · Today’s total"}</p>${todayControlHTML(m,DATA.todayEveryday??todays.reduce((sum,e)=>SPEND.has(e.type)&&!isSeparate(e)?sum+e.amount:sum,0))}
   </section>
   <section class="history today-history" aria-label="Today’s entries">
     <div class="section-head"><h3>Today’s entries</h3><span>${todays.length} ${todays.length===1?"entry":"entries"}</span></div>
@@ -1705,10 +1740,6 @@ function viewToday(){const t=today(),tot=DATA.todaySpent,m=monthStats(),todays=D
       ${todays.length?`${todays.map(rowHTML).join("")}<div class="receipt-footer"><span>Today's total</span><strong>${money(tot)}</strong></div>`:`<div class="empty-receipt"><span class="empty-receipt-mark" aria-hidden="true">+</span><strong>No entries yet</strong></div>`}
     </div>
     <a class="all-receipts" href="#receipt">View all receipts <span aria-hidden="true">→</span></a>
-  </section>
-  <section class="today-budget-position" aria-labelledby="today-budget-title">
-    <h3 id="today-budget-title">Budget position</h3>
-    ${budgetTargetHTML(m,false,true)}
   </section>
   ${typeof homeGuideHTML==="function"?homeGuideHTML():""}
   ${foot()}`}
