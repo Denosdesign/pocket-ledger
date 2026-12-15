@@ -652,6 +652,20 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:max(16px,
 .forecast-info-panel::backdrop{background:transparent}
 .expense-details-input{display:block;width:100%;min-height:58px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;resize:vertical;box-sizing:border-box;font:inherit;font-size:16px}.ledger-description>.expense-detail{white-space:pre-wrap}
 .octopus-linked-list{grid-column:1/-1;display:grid;gap:8px;margin:4px 0 0 10px;padding:3px 0 2px 11px;border-left:1px solid var(--line);text-align:left}.octopus-linked{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px}.octopus-linked>span:first-child{display:grid;gap:2px;min-width:0}.octopus-linked-name{font-size:13px;color:var(--ink);overflow-wrap:anywhere}.octopus-linked-value{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}.octopus-linked .meta{font-size:11px}
+
+/* Today prioritises recorded spending and the transaction list, not monthly budget management. */
+.spending-hero .daily-control{margin-top:14px;padding-top:12px}
+.spending-hero .daily-control-head{gap:8px;flex-wrap:wrap;align-items:center}
+.spending-hero .daily-control-target{margin-left:auto;color:var(--ink)}
+.spending-hero .daily-control-target svg{color:var(--muted)}
+.spending-hero .daily-control .meter{margin-top:7px;height:4px}
+.spending-hero .daily-control-detail{margin-top:5px;font-size:12px}
+.spending-hero .daily-control-detail>span:first-child{color:var(--accent-ink)}
+.spending-hero+.today-history{margin-top:24px}
+.today-budget-position{margin-top:32px}
+.today-budget-position>h3{font-size:16px;font-weight:500;color:var(--ink);margin:0 0 12px}
+.today-budget-position .budget-target{margin:0;padding:0;border-top:0}
+@media(max-width:340px){.spending-hero .daily-control-head{font-size:12px}.spending-hero .daily-control-detail{font-size:11px}}
 </style>
 </head>
 <body>
@@ -1670,10 +1684,10 @@ function dailyControl(target,spent){
 }
 function dailyControlHTML(spent){
  const d=dailyControl(S.settings.dailyBudget,spent);
- const right=d.enabled?money(d.target)+" target":"Set daily target";
- return `<button type="button" class="daily-control" data-act="daily-budget-open" aria-label="${esc(d.enabled?"Edit daily target":"Set daily target")}"><span class="daily-control-head"><span>Today’s everyday spending</span><strong>${money(d.spent)}</strong></span>${d.enabled?`<span class="meter" role="img" aria-label="${esc(money(d.spent)+" of "+money(d.target)+" daily target")}"><i style="width:${d.used}%"></i></span>`:""}<span class="daily-control-detail"><span>${d.enabled?d.left<0?money(-d.left)+" above today’s target":money(d.left)+" left today":"Independent of your monthly outlook"}</span><span class="daily-control-target">${esc(right)}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></span></span></button>`;
+ const right=d.enabled?money(d.spent)+" / "+money(d.target):"Set daily target";
+ return `<button type="button" class="daily-control" data-act="daily-budget-open" aria-label="${esc(d.enabled?"Edit daily target":"Set daily target")}"><span class="daily-control-head"><span>Today’s everyday spending</span><span class="daily-control-target">${d.enabled?`<strong>${esc(right)}</strong>`:`<strong>${money(d.spent)}</strong>`}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></span></span>${d.enabled?`<span class="meter" role="img" aria-label="${esc(money(d.spent)+" of "+money(d.target)+" daily target")}"><i style="width:${d.used}%"></i></span>`:""}<span class="daily-control-detail"><span>${d.enabled?d.left<0?money(-d.left)+" above today’s target":money(d.left)+" left today":esc(right)}</span>${d.enabled?`<span>Daily target</span>`:""}</span></button>`;
 }
-function viewToday(){const t=today(),tot=DATA.todaySpent,m=monthStats(),todays=DATA.todayEntries,rec=recentLabels();
+function viewToday(){const t=today(),tot=DATA.todaySpent,m=monthStats(),todays=DATA.todayEntries;
   const cumulative=homeMetric==="month",metricTitle=cumulative?"This month":"Today";
   const nextTitle=cumulative?"Show today’s spending":"Show this financial month’s spending";
   return `${masthead()}
@@ -1683,14 +1697,18 @@ function viewToday(){const t=today(),tot=DATA.todaySpent,m=monthStats(),todays=D
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15l-3-3m3 3-3 3M20 17H5l3-3m-3 3 3 3"/></svg>
       </button></div>
     <div class="metric-value" aria-live="polite">${fig(cumulative?m.spent:tot)}</div>
-    <p class="sub cycle-range">${cumulative?esc(m.name):esc(shortDate(t))+" · Today’s total"}</p>${dailyControlHTML(DATA.todayEveryday??todays.reduce((sum,e)=>SPEND.has(e.type)&&!isSeparate(e)?sum+e.amount:sum,0))}${budgetTargetHTML(m,false,true)}
+    <p class="sub cycle-range">${cumulative?esc(m.name):esc(shortDate(t))+" · Today’s total"}</p>${dailyControlHTML(DATA.todayEveryday??todays.reduce((sum,e)=>SPEND.has(e.type)&&!isSeparate(e)?sum+e.amount:sum,0))}
   </section>
   <section class="history today-history" aria-label="Today’s entries">
     <div class="section-head"><h3>Today’s entries</h3><span>${todays.length} ${todays.length===1?"entry":"entries"}</span></div>
     <div class="receipt-stack">
-      ${todays.length?`${todays.map(rowHTML).join("")}<div class="receipt-footer"><span>Today's total</span><strong>${money(tot)}</strong></div>`:`<div class="empty-receipt"><span class="empty-receipt-mark" aria-hidden="true">+</span><strong>No entries yet</strong><p>Tap the + button below to add your first expense.</p></div>`}
+      ${todays.length?`${todays.map(rowHTML).join("")}<div class="receipt-footer"><span>Today's total</span><strong>${money(tot)}</strong></div>`:`<div class="empty-receipt"><span class="empty-receipt-mark" aria-hidden="true">+</span><strong>No entries yet</strong></div>`}
     </div>
     <a class="all-receipts" href="#receipt">View all receipts <span aria-hidden="true">→</span></a>
+  </section>
+  <section class="today-budget-position" aria-labelledby="today-budget-title">
+    <h3 id="today-budget-title">Budget position</h3>
+    ${budgetTargetHTML(m,false,true)}
   </section>
   ${typeof homeGuideHTML==="function"?homeGuideHTML():""}
   ${foot()}`}
