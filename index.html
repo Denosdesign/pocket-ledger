@@ -766,11 +766,11 @@ function localOctopusPurposeCategory(label){
 function octopusPurposeCandidates(e){
  if(e?.type!=="purchase"||!Number.isSafeInteger(e.amount)||e.amount<=0)return [];
  const tail=octopusPurposeText(e.name);if(!tail)return [];
- const segments=tail.replace(/\)\s*\(/g,";").replace(/\]\s*\[/g,";").split(/[\n;、；，]+|,(?!\d{3}(?:\D|$))|\s+(?:and|&)\s+|(?:及|和)(?=\s*(?:HKD?\$?|[$]|\d))/i);
+ const segments=tail.replace(/\)\s*\(/g,";").replace(/\]\s*\[/g,";").split(/[\n;、；，]+|,(?!\d{3}(?:\D|$))|\s+(?:and|&|\+|\/)\s+|(?:及|和)(?=\s*(?:HKD?\$?|[$]|\d))/i);
  const rows=[];
  for(let segment of segments){
   segment=segment.trim().replace(/^[([{\s]+|[)\]}\s]+$/g,"").trim();
-  if(!segment||/[?~～]|退款|退回|找續|餘額|剩餘|餘下|其餘|剩下|未用|尚餘|大約|約莫|預計|預留|\b(?:refund|change|remaining|remainder|balance|leftover|approx(?:imately)?|around|about|up to)\b/i.test(segment))continue;
+  if(!segment||/[?~～]|退款|退回|找續|餘額|剩餘|餘下|其餘|剩下|未用|尚餘|大約|約莫|約(?=\s*(?:HKD?\$?|\$|\d))|預計|預留|\b(?:refund|change|remaining|remainder|balance|leftover|approx(?:imately)?|around|about|up to)\b/i.test(segment))continue;
   if(/(?:^|\s)[-−]\s*(?:HKD?\$?|[$]|\d)|(?:HKD?\$?|[$])\s*[-−]|\d\s*%/i.test(segment))continue;
   const token=/(?:HK\s*\$|HKD\s*|\$)\s*\d+(?:,\d{3})*(?:\.\d{1,2})?(?![\d.])(?:\s*(?:港元|元|蚊))?|\d+(?:,\d{3})*(?:\.\d{1,2})?(?![\d.])\s*(?:港元|元|蚊|HKD\b)/gi;
   const matches=[...segment.matchAll(token)];let amount,label;
@@ -782,8 +782,8 @@ function octopusPurposeCandidates(e){
    const m=segment.match(/^(\d+(?:\.\d{1,2})?)\s*[:=]?\s*([^\d]+)$/u)||segment.match(/^([^\d]+?)\s*[:=]?\s*(\d+(?:\.\d{1,2})?)$/u);
    if(!m)continue;const first=/^\d/.test(m[1]);label=(first?m[2]:m[1]).trim();amount=parseMoney(first?m[1]:m[2]);if(!localOctopusPurposeCategory(label))continue;
   }else continue;
-  label=label.replace(/^[\s:：=,，()]+|[\s:：=,，()]+$/g,"").trim();
-  if(!amount||!label||!/\p{L}/u.test(label)||/^(?:total|top\s*up|reload|recharge|增值|充值|總額|合共|共|for|用於|用作)$/i.test(label)||/\b(?:x|qty)\s*\d+$|(?:個|件|份|次)\s*$/i.test(label))continue;
+  label=label.replace(/^[\s:：=,，()「」『』"“”]+|[\s:：=,，()「」『』"“”]+$/g,"").trim();
+  if(!amount||!label||(!/\p{L}/u.test(label)&&!(matches.length===1&&/^\d+[-–]\d+$/.test(label)))||/^(?:total|top\s*up|reload|recharge|增值|充值|總額|合共|共|for|用於|用作)$/i.test(label)||/\b(?:x|qty)\s*\d+$|(?:個|件|份|次)\s*$/i.test(label))continue;
   rows.push({label,amount});if(rows.length>20)return [];
  }
  let sum=0;for(const x of rows){sum+=x.amount;if(!Number.isSafeInteger(sum)||sum>e.amount)return []}return rows;
@@ -2483,9 +2483,9 @@ function insightPayload(a){
     const amount=a.current.categories?.[category]||0,p=current?.categoryRecords?.[category];
     const historic=reliableMonths.length>=2?reliableMonths.map(w=>({recorded:money(w.categoryTotals[category]||0),per_calendar_day:money(Math.round((w.categoryTotals[category]||0)/w.days)),separate_plan_subset:money(w.categoryRecords?.[category]?.separateAmount||0),octopus_subset:money(w.categoryRecords?.[category]?.walletAmount||0)})):null;
     return {category,financial_month_to_date:{recorded_amount:money(amount),separate_plan_subset:money(p?.separateAmount||0),everyday_recorded_amount:money(amount-(p?.separateAmount||0)),share_of_categorised_and_uncategorised_purchase_amount_percentage:pct(amount,categoryTotal),
-      ledger_record_count:p?.count??0,days_with_category_records:p?.dates.size??0,octopus_amount_already_in_category:money(p?.walletAmount||0),octopus_allocated_to_category:money(p?.allocatedAmount||0),explicit_octopus_topups_subset:money(p?.explicitTopups||0),recorded_amount_excluding_octopus:money(amount-(p?.walletAmount||0)),
-      mean_amount_per_ledger_record:p?.count?money(Math.round(amount/p.count)):null,
-      largest_record_amount:p?.count?money(p.largest):null,largest_record_share_of_category_percentage:p?.count?pct(p.largest,amount):null},
+      contributing_payment_count:p?.count??0,days_with_category_records:p?.dates.size??0,octopus_amount_already_in_category:money(p?.walletAmount||0),octopus_allocated_to_category:money(p?.allocatedAmount||0),explicit_octopus_topups_subset:money(p?.explicitTopups||0),recorded_amount_excluding_octopus:money(amount-(p?.walletAmount||0)),
+      mean_category_amount_per_contributing_payment:p?.count?money(Math.round(amount/p.count)):null,
+      largest_category_amount_from_one_payment:p?.count?money(p.largest):null,largest_contribution_share_of_category_percentage:p?.count?pct(p.largest,amount):null},
       recent_seven_day_comparison:shortTerm?catComparison(category,h.recent,h.beforeRecent):null,
       matched_financial_month_comparison:mediumTerm?catComparison(category,h.currentWindow,h.previousWindow):null,
       completed_months_most_recent_first:historic};
