@@ -1,4 +1,4 @@
-const CACHE = "pocket-ledger-v51-cycle-countdown";
+const CACHE = "pocket-ledger-v52-master-countdown";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", event => {
