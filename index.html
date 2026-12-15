@@ -658,13 +658,15 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:max(16px,
 .spending-hero .hero-heading{align-items:center;gap:10px;min-height:44px}
 .spending-period{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:9px;row-gap:1px;min-width:0}
 .spending-hero .hero-title{flex:0 0 auto;font-size:clamp(30px,8vw,38px);margin:0}
-.spending-hero .cycle-countdown{font:400 12px/1.35 var(--body);margin:0;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.utility-calendar,.utility-cycle{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.utility-cycle{color:var(--muted);font-weight:400;letter-spacing:.025em;font-variant-numeric:tabular-nums}
+@media(max-width:360px){.utility-calendar,.utility-cycle{gap:5px}.utility-date{column-gap:5px}}
 .spending-hero .metric-toggle{display:flex;align-items:center;justify-content:flex-end;gap:5px;width:auto;min-width:44px;height:44px;margin:0;padding:0 2px;border:0;border-radius:8px;background:transparent;box-shadow:none;font-size:12px;color:var(--muted)}
 .spending-hero .metric-toggle svg{width:17px;height:17px}
 .spending-hero .metric-toggle:hover{color:var(--ink);background:transparent}
 .spending-hero .fig:not(.long):not(.longer){font-size:clamp(68px,22vw,92px)}
 .spending-hero .fig{margin-top:8px}
-@media(max-width:340px){.spending-period{column-gap:6px}.spending-hero .cycle-countdown{font-size:11px}.spending-hero .metric-toggle{font-size:11px}}
+@media(max-width:340px){.spending-period{column-gap:6px}.spending-hero .metric-toggle{font-size:11px}}
 .today-control-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:17px;padding:13px 0 12px;border-block:1px solid var(--line);gap:14px;align-items:stretch}
 .today-control-cell{display:flex;flex-direction:column;min-width:0;gap:4px;text-align:left;color:var(--ink);padding:0;background:none;border:0}
 .today-control-cell+.today-control-cell{border-left:1px solid var(--line);padding-left:14px}
@@ -1540,8 +1542,15 @@ const cur=()=>esc(S.settings.currency);
 function fig(c,cls=""){const a=Math.abs(c),whole=Math.floor(a/100).toLocaleString("en-US"),cents=a%100;
   const scale=whole.length>=8?"longer":whole.length>=6?"long":"";
   return `<div class="fig ${cls} ${scale}" aria-label="${esc(money(c))}"><small>${cur()}</small>${c<0?"−":""}${whole}${cents?`<small style="margin-left:4px">.${pad(cents)}</small>`:""}</div>`}
+function utilityCycleHTML(ref=today()){
+  if(!dbReady||bootError)return "";
+  const {first,last}=cycleBounds(ref);
+  const utc=v=>{const [y,m,d]=v.split("-").map(Number);return Date.UTC(y,m-1,d)};
+  const daysLeft=Math.round((utc(last)-utc(ref))/864e5)+1;
+  return `<span class="utility-cycle" title="${esc(cycleLabel(first,last))}"><span class="utility-divider" aria-hidden="true">·</span><span>${daysLeft===1?"Last day":daysLeft+" days left"}<span class="sr"> in the financial month · ${esc(cycleLabel(first,last))}</span></span></span>`;
+}
 const masthead=()=>`<header class="utility-header">
-  <span class="utility-date"><span class="utility-dot" aria-hidden="true"></span>${esc(WD_LONG[toDate(today()).getDay()])} <span class="utility-divider">·</span> ${esc(shortDate(today()))}</span>
+  <span class="utility-date"><span class="utility-calendar"><span class="utility-dot" aria-hidden="true"></span>${esc(WD_LONG[toDate(today()).getDay()])} <span class="utility-divider">·</span> ${esc(shortDate(today()))}</span>${utilityCycleHTML()}</span>
   <a class="utility-settings" href="#prefs" aria-label="Settings" title="Settings"${view==="prefs"?' aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7h3m5 0h9M3.5 17h9m5 0h3"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg></a>
 </header>`;
 const hasExamples=()=>Boolean(DATA.todayEntries.some(e=>e.example)||DATA.receipt.some(e=>e.example));
@@ -1737,7 +1746,7 @@ function viewToday(){const t=today(),tot=DATA.todaySpent,m=monthStats(),todays=D
   return `${masthead()}
   <section class="hero spending-hero" aria-label="${cumulative?"Total this financial month":"Today’s spending"}">
     <div class="hero-heading"><div class="spending-period">
-      <h1 class="hero-title">${metricTitle}</h1>${cumulative?`<span class="cycle-countdown" title="${esc(m.name)}">${m.daysLeft===1?"Last day":m.daysLeft+" days left"}<span class="sr"> · ${esc(m.name)}</span></span>`:""}
+      <h1 class="hero-title">${metricTitle}</h1>
       </div>
       <button type="button" id="spending-toggle" class="metric-toggle" data-act="toggle-spending" aria-label="${nextTitle}" title="${nextTitle}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15l-3-3m3 3-3 3M20 17H5l3-3m-3 3 3 3"/></svg><span>${cumulative?"Today":"Month"}</span>
