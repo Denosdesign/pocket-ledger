@@ -658,16 +658,17 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:max(16px,
 .spending-hero .fig:not(.long):not(.longer){font-size:clamp(68px,22vw,92px)}
 .spending-hero .fig{margin-top:8px}
 .spending-hero .cycle-range{margin-top:4px}
-.today-control-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:20px;padding:15px 0 13px;border-block:1px solid var(--line);gap:14px;align-items:stretch}
-.today-control-cell{display:flex;flex-direction:column;min-width:0;gap:5px;text-align:left;color:var(--ink);padding:0;background:none;border:0}
+.today-control-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:20px;padding:13px 0 12px;border-block:1px solid var(--line);gap:14px;align-items:stretch}
+.today-control-cell{display:flex;flex-direction:column;min-width:0;gap:4px;text-align:left;color:var(--ink);padding:0;background:none;border:0}
 .today-control-cell+.today-control-cell{border-left:1px solid var(--line);padding-left:14px}
 button.today-control-cell{cursor:pointer}
 .today-control-label{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:12px;font-weight:500;line-height:1.35}
 .today-control-label svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;color:var(--muted)}
 .today-control-number{display:block;font:400 clamp(24px,7vw,34px)/1.08 var(--display);letter-spacing:-.025em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.today-control-status{font-size:12px;line-height:1.35;color:var(--muted)}
-.today-control-cell.is-over .today-control-number,.today-control-cell.is-over .today-control-status{color:var(--warn)}
+.today-control-cell.is-over .today-control-number,.today-control-cell.is-over .today-control-label{color:var(--warn)}
 .today-control-cell.is-daily.is-within .today-control-number{color:var(--today-positive)}
+.today-control-cell.is-unset .today-control-context{margin-top:auto}
+.today-control-cell.is-at-target .today-track-fill{background:var(--accent)}
 :root{--today-positive:#286b50;--today-positive-track:#509879}
 :root[data-mode="dark"]{--today-positive:#91d5b0;--today-positive-track:#75b99b}
 @media(prefers-color-scheme:dark){:root[data-mode="system"]{--today-positive:#91d5b0;--today-positive-track:#75b99b}}
@@ -687,7 +688,7 @@ button.today-control-cell{cursor:pointer}
 .today-history .section-head{margin-bottom:10px}
 .today-history .empty-receipt{padding:19px 10px 22px}
 .today-history .empty-receipt-mark{width:34px;height:34px;margin-bottom:8px;border-radius:11px;font-size:22px}
-@media(max-width:340px){.today-control-grid{gap:10px}.today-control-cell+.today-control-cell{padding-left:10px}.today-control-label,.today-control-status{font-size:11px}.today-control-context{font-size:10px}}
+@media(max-width:340px){.today-control-grid{gap:10px}.today-control-cell+.today-control-cell{padding-left:10px}.today-control-label{font-size:11px}.today-control-context{font-size:10px}}
 </style>
 </head>
 <body>
@@ -1712,15 +1713,16 @@ function todayControlTrack(spent,target){
 }
 function todayControlCell(spent,target,daily=false){
   const d=dailyControl(target,spent),over=d.enabled&&d.left<0;
-  const label=daily?"Daily target":"Monthly target",status=!d.enabled?(daily?"Set daily target":"No target set"):over?(daily?"Above today’s target":"Above monthly target"):d.left===0?"At target":daily?"Left today":"Left this month";
+  const label=!d.enabled?(daily?"Set daily target":"Monthly spending"):over?(daily?"Over today":"Over this month"):d.left===0?(daily?"Today at target":"Month at target"):(daily?"Left today":"Left this month");
   const amount=d.enabled?Math.abs(d.left):d.spent;
-  const cls="today-control-cell "+(daily?"is-daily ":"")+(over?"is-over":d.enabled?"is-within":"is-unset");
+  const cls="today-control-cell "+(daily?"is-daily ":"")+(over?"is-over":d.enabled?(d.left===0?"is-at-target":"is-within"):"is-unset");
   const arrow=daily?'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>':"";
-  const body=`<span class="today-control-label">${label}${arrow}</span><strong class="today-control-number">${money(amount)}</strong><span class="today-control-status">${status}</span>${todayControlTrack(d.spent,d.target)}<span class="today-control-context"><strong>${money(d.spent)}</strong> spent${d.enabled?" / "+money(d.target):""}</span>`;
-  return daily?`<button type="button" class="${cls}" data-act="daily-budget-open">${body}<span class="sr">${d.enabled?"Edit daily target":"Set daily target"}</span></button>`:`<div class="${cls}">${body}</div>`;
+  const context=d.enabled?`<span class="today-control-context"><strong>${money(d.spent)}</strong> <span aria-hidden="true">/</span><span class="sr"> spent of </span> ${money(d.target)}<span class="sr"> target</span></span>`:`<span class="today-control-context">${daily?"Everyday spending":"No target set"}</span>`;
+  const body=`<span class="today-control-label">${label}${arrow}</span><strong class="today-control-number">${money(amount)}</strong>${todayControlTrack(d.spent,d.target)}${context}`;
+  return daily?`<button type="button" class="${cls}" data-act="daily-budget-open">${body}<span class="sr">${d.enabled?"Edit daily target":"Daily target settings"}</span></button>`:`<div class="${cls}">${body}</div>`;
 }
 function todayControlHTML(m,spent){
-  return `<div class="today-control-grid" aria-label="Independent everyday spending targets">${todayControlCell(m.everyday,m.budget)}${todayControlCell(spent,S.settings.dailyBudget,true)}</div>${m.separate!==0?`<p class="today-plan-note"><span>Planned spending this month</span><strong>${money(m.separate)}</strong></p>`:""}${adjustmentHomeHTML(m)}`;
+  return `<div class="today-control-grid" role="group" aria-label="Independent everyday spending targets">${todayControlCell(m.everyday,m.budget)}${todayControlCell(spent,S.settings.dailyBudget,true)}</div>${m.separate!==0?`<p class="today-plan-note"><span>Planned spending this month</span><strong>${money(m.separate)}</strong></p>`:""}${adjustmentHomeHTML(m)}`;
 }
 function viewToday(){const t=today(),tot=DATA.todaySpent,m=monthStats(),todays=DATA.todayEntries;
   const cumulative=homeMetric==="month",metricTitle=cumulative?"This month":"Today";
