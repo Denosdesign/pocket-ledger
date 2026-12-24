@@ -2140,8 +2140,8 @@ async function exportCSV(){
   if(framed){toast("Downloads are blocked in preview.");return}
   const {from,to}=receiptBounds();if(from>to){toast("Choose a valid date range.");return}
   try{const rows=(await dbRange({from,to})).entries;
-    const lines=[["Date","Name","Category","Amount","Currency","Type","ID","Plan","Budget scope","Octopus purpose allocations (JSON; included in Amount)","Octopus allocated amount","Octopus unallocated amount"],...rows.map(e=>[
-      e.date,e.name,e.category||"",plain(e.amount),S.settings.currency,e.type,e.id,planById(e.planId)?.name||"",isSeparate(e)?"Separate plan":"Everyday",octopusRecordKind(e)?JSON.stringify(octopusAllocations(e).map(x=>({label:x.label,category:x.category,amount:plain(x.amount)}))):"",octopusRecordKind(e)?plain(octopusAllocatedAmount(e)):"",octopusRecordKind(e)?plain(e.amount-octopusAllocatedAmount(e)):""])];
+    const lines=[["Date","Name","Category","Amount","Currency","Type","ID","Plan","Budget scope","Octopus purpose allocations (JSON; included in Amount)","Octopus allocated amount","Octopus unallocated amount","Original amount","Original currency"],...rows.map(e=>[
+      e.date,e.name,e.category||"",plain(e.amount),S.settings.currency,e.type,e.id,planById(e.planId)?.name||"",isSeparate(e)?"Separate plan":"Everyday",octopusRecordKind(e)?JSON.stringify(octopusAllocations(e).map(x=>({label:x.label,category:x.category,amount:plain(x.amount)}))):"",octopusRecordKind(e)?plain(octopusAllocatedAmount(e)):"",octopusRecordKind(e)?plain(e.amount-octopusAllocatedAmount(e)):"",e.foreignAmount?plain(e.foreignAmount.amount):"",e.foreignAmount?.currency||""])];
     const csv="\ufeff"+lines.map(row=>row.map(csvField).join(",")).join("\r\n");
     saveDownload(csv,`pocket-ledger-${from}-to-${to}.csv`,"text/csv;charset=utf-8");toast(`Exported ${rows.length} entries.`)
   }catch(err){toast("Export failed: "+err.message)}
@@ -2367,8 +2367,9 @@ function validateScreenshot(j,ref,currency,octopusSource=false){
   if(!name&&amount===null)continue;
   const topup=e.octopus_topup===true||/top\s*[- ]?up|reload|add value|增值|充值/i.test(name);
   const detail=!topup&&(e.kind==="octopus_detail"||octopusSource);
+  const explicitOctopusTopup=topup&&(octopusSource||e.octopus_topup===true||/octopus|八達通/i.test(name));
   const fx=captureCurrencyFields({...e,amount},currency);
-  rows.push({name,...fx,date,category:categories().includes(e.category)?e.category:"",sourceDate:typeof e.date_label==="string"?e.date_label.slice(0,60):"",octopusDetail:detail});
+  rows.push({name:explicitOctopusTopup?"Octopus top-up":name,...fx,date,category:explicitOctopusTopup?(octopusCategory()||""):categories().includes(e.category)?e.category:"",sourceDate:typeof e.date_label==="string"?e.date_label.slice(0,60):"",octopusDetail:detail});
  }
  if(!rows.length)throw Error("No outgoing expenses could be read. Choose a clearer transaction screenshot.");
  return rows;
@@ -2377,7 +2378,7 @@ function screenshotSelectedRows(f){return (f.rows||[]).filter(r=>f.mode!=="scree
 function screenshotDuplicate(r,f){
  const amount=parseMoney(r.amt,false,true);
  if(amount===null||!aiDate(r.date))return false;
- if(r.octopusDetail)return (f.octopusFunding||[]).some(e=>octopusPurposeCandidates(e).some(p=>p.amount===amount&&norm(p.label).includes(norm(r.name))&&p.label.includes(r.date)));
+ if(r.octopusDetail)return (f.octopusFunding||[]).some(e=>octopusPurposeCandidates(e).some(p=>p.amount===amount&&norm(p.label)===norm(r.name+" · "+r.date)));
  return (f.duplicateHistory||[]).some(e=>SPEND.has(e.type)&&e.date===r.date&&e.amount===amount)||f.rows.some(other=>other!==r&&other.selected&&other.date===r.date&&parseMoney(other.amt,false,true)===amount);
 }
 function screenshotRowNotice(r,f){
