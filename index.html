@@ -181,6 +181,29 @@ body.dialog-open{overflow:hidden}
 .screenshot-review-row .capture-entry-price{max-width:36%}
 .capture-foreign{margin-top:10px;padding:8px 0;color:var(--muted);font-size:12px}.capture-foreign .note{margin-top:6px}.capture-foreign .fld{margin-top:8px}
 .screenshot-octopus{display:flex;align-items:center;gap:9px;font-size:13px;padding:9px 0;min-height:44px}.screenshot-octopus input{width:18px;height:18px;accent-color:var(--accent)}
+
+/* Seasonal editions: independent of display mode and the saved everyday palette. */
+:root[data-season="winter"][data-season-tone="light"][data-colour]{--bg:#F4F8FA;--surface:#FFFFFF;--ink:#172C3D;--muted:#526B7B;--line:#D6E2EA;--soft:#E7EFF4;--accent:#477993;--accent-dark:#35647D;--accent-ink:#28566F;--accent-soft:#E3EFF5;--accent-outline:#B9D3E2;--button-ink:#FFFFFF;--warn:#A64F20;--today-positive:#286B50;--today-positive-track:#509879;--hero-glow:rgba(100,154,189,.17);--shadow:rgba(48,85,110,.10);--season-tab:rgba(244,248,250,.88);--season-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20180%20130%22%20fill%3D%22none%22%20stroke%3D%22%23789eb7%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%3E%3Cg%20transform%3D%22translate(133%2061)%22%3E%3Cpath%20d%3D%22M0-39V39M-34-19L34%2019M-34%2019L34-19%22%2F%3E%3Cpath%20d%3D%22M-9-30L0-21%209-30M-9%2030L0%2021%209%2030M-30-7L-18-10-21-22M30%207L18%2010%2021%2022M-30%207L-18%2010-21%2022M30-7L18-10%2021-22%22%2F%3E%3Ccircle%20r%3D%225%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(56%2027)%22%20opacity%3D%22.65%22%3E%3Cpath%20d%3D%22M0-14V14M-12-7L12%207M-12%207L12-7%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M77%20102v10m-5-5h10M165%2011v8m-4-4h8%22%2F%3E%3Ccircle%20cx%3D%2299%22%20cy%3D%2220%22%20r%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2280%22%20r%3D%221.5%22%2F%3E%3C%2Fsvg%3E");--season-art-opacity:.32}
+:root[data-season="winter"][data-season-tone="dark"][data-colour]{--bg:#101C28;--surface:#182A39;--ink:#EDF5FA;--muted:#A4BBCB;--line:#344A5B;--soft:#223848;--accent:#8EBBD3;--accent-dark:#7AABC6;--accent-ink:#B6DCEE;--accent-soft:#213A4B;--accent-outline:#41677F;--button-ink:#102637;--warn:#F2A073;--today-positive:#91D5B0;--today-positive-track:#75B99B;--hero-glow:rgba(113,179,215,.12);--shadow:rgba(0,0,0,.22);--season-tab:rgba(24,42,57,.88);--season-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20180%20130%22%20fill%3D%22none%22%20stroke%3D%22%23789eb7%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%3E%3Cg%20transform%3D%22translate(133%2061)%22%3E%3Cpath%20d%3D%22M0-39V39M-34-19L34%2019M-34%2019L34-19%22%2F%3E%3Cpath%20d%3D%22M-9-30L0-21%209-30M-9%2030L0%2021%209%2030M-30-7L-18-10-21-22M30%207L18%2010%2021%2022M-30%207L-18%2010-21%2022M30-7L18-10%2021-22%22%2F%3E%3Ccircle%20r%3D%225%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(56%2027)%22%20opacity%3D%22.65%22%3E%3Cpath%20d%3D%22M0-14V14M-12-7L12%207M-12%207L12-7%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M77%20102v10m-5-5h10M165%2011v8m-4-4h8%22%2F%3E%3Ccircle%20cx%3D%2299%22%20cy%3D%2220%22%20r%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%2235%22%20cy%3D%2280%22%20r%3D%221.5%22%2F%3E%3C%2Fsvg%3E");--season-art-opacity:.20}
+:root[data-season="christmas"][data-season-tone="light"][data-colour]{--bg:#FBF6EC;--surface:#FFFCF6;--ink:#243A2F;--muted:#626A57;--line:#E6DCC9;--soft:#F1E9DB;--accent:#35634D;--accent-dark:#284F3C;--accent-ink:#285540;--accent-soft:#E6EEE2;--accent-outline:#B6CAB9;--button-ink:#FFFFFF;--warn:#A03831;--today-positive:#286B50;--today-positive-track:#509879;--hero-glow:rgba(173,125,55,.16);--shadow:rgba(78,63,37,.10);--season-tab:rgba(255,252,246,.87);--season-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20180%20130%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cg%20stroke%3D%22%23426e5c%22%20stroke-width%3D%221.4%22%3E%3Cpath%20d%3D%22M176%2013C153%2029%20135%2055%20119%20103M161%2025L149%209M156%2032l-22-7m17%2014%2017-4m-24%2015-24-6m18%2015%2023-7m-29%2019-25-4m20%2015%2023-8m-29%2019-23-5%22%2F%3E%3Cpath%20d%3D%22M173%2010l-7%2021m-8-11-6-15m1%2037-23-7m19%2020%2017-4m-32%2019-21-1m16%2017%2019-8%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%23ad7d37%22%20stroke-width%3D%221.3%22%3E%3Cpath%20d%3D%22M85%2019v36M67%2037h36M72%2024l26%2026m0-26L72%2050%22%2F%3E%3Cpath%20d%3D%22M47%2080v14m-7-7h14M109%209v10m-5-5h10%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23a33d47%22%3E%3Ccircle%20cx%3D%22146%22%20cy%3D%2262%22%20r%3D%224%22%2F%3E%3Ccircle%20cx%3D%22153%22%20cy%3D%2267%22%20r%3D%223.5%22%2F%3E%3Ccircle%20cx%3D%22148%22%20cy%3D%2272%22%20r%3D%223%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M93%20100q15%2010%2030%201%22%20stroke%3D%22%23ad7d37%22%20stroke-dasharray%3D%221%205%22%2F%3E%3C%2Fsvg%3E");--season-art-opacity:.32}
+:root[data-season="christmas"][data-season-tone="dark"][data-colour]{--bg:#13271F;--surface:#20362A;--ink:#FFF4DE;--muted:#C1C8B6;--line:#435747;--soft:#304437;--accent:#C7A56D;--accent-dark:#AD8B55;--accent-ink:#F0D39A;--accent-soft:#384735;--accent-outline:#69794F;--button-ink:#1B2A20;--warn:#FFB1A6;--today-positive:#91D5B0;--today-positive-track:#75B99B;--hero-glow:rgba(199,165,109,.13);--shadow:rgba(0,0,0,.24);--season-tab:rgba(32,54,42,.88);--season-art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20180%20130%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cg%20stroke%3D%22%23426e5c%22%20stroke-width%3D%221.4%22%3E%3Cpath%20d%3D%22M176%2013C153%2029%20135%2055%20119%20103M161%2025L149%209M156%2032l-22-7m17%2014%2017-4m-24%2015-24-6m18%2015%2023-7m-29%2019-25-4m20%2015%2023-8m-29%2019-23-5%22%2F%3E%3Cpath%20d%3D%22M173%2010l-7%2021m-8-11-6-15m1%2037-23-7m19%2020%2017-4m-32%2019-21-1m16%2017%2019-8%22%2F%3E%3C%2Fg%3E%3Cg%20stroke%3D%22%23ad7d37%22%20stroke-width%3D%221.3%22%3E%3Cpath%20d%3D%22M85%2019v36M67%2037h36M72%2024l26%2026m0-26L72%2050%22%2F%3E%3Cpath%20d%3D%22M47%2080v14m-7-7h14M109%209v10m-5-5h10%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23a33d47%22%3E%3Ccircle%20cx%3D%22146%22%20cy%3D%2262%22%20r%3D%224%22%2F%3E%3Ccircle%20cx%3D%22153%22%20cy%3D%2267%22%20r%3D%223.5%22%2F%3E%3Ccircle%20cx%3D%22148%22%20cy%3D%2272%22%20r%3D%223%22%2F%3E%3C%2Fg%3E%3Cpath%20d%3D%22M93%20100q15%2010%2030%201%22%20stroke%3D%22%23ad7d37%22%20stroke-dasharray%3D%221%205%22%2F%3E%3C%2Fsvg%3E");--season-art-opacity:.20}
+:root:is([data-season="winter"],[data-season="christmas"]) .spending-hero{isolation:isolate}
+:root:is([data-season="winter"],[data-season="christmas"]) .spending-hero::after{content:"";position:absolute;z-index:-1;right:0;top:37px;width:min(42%,170px);height:125px;background:var(--season-art) right center/contain no-repeat;opacity:var(--season-art-opacity);pointer-events:none}
+:root:is([data-season="winter"],[data-season="christmas"]) .tabs{background:var(--season-tab);border-color:var(--line)}
+:root:is([data-season="winter"],[data-season="christmas"]) .new-tab{box-shadow:0 8px 20px var(--shadow),inset 0 1px rgba(255,255,255,.32)}
+:root[data-season="christmas"] .utility-dot{background:#A33D47}
+:root[data-season="winter"] .utility-dot{background:#789EB7}
+.season-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:14px}
+.season-choice{min-height:60px;display:flex;align-items:center;gap:9px;text-align:left;padding:10px;border:1px solid var(--line);border-radius:13px;background:var(--surface);font-size:13px}
+.season-choice[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.season-choice strong{font-weight:500;display:block}
+.season-choice small{font-size:10px;color:var(--muted);display:block;line-height:1.3}
+.season-swatch{width:25px;height:34px;flex:none;border-radius:5px;border:1px solid #0001}
+.season-swatch.auto{background:linear-gradient(135deg,#9CB9C9 0 48%,#426E5C 49% 74%,#A33D47 75%)}
+.season-swatch.classic{background:#F18A47}
+.season-swatch.winter{background:linear-gradient(155deg,#EDF5FA 0 48%,#789EB7 49% 100%)}
+.season-swatch.christmas{background:linear-gradient(155deg,#F6E7C8 0 43%,#35634D 44% 76%,#A33D47 77%)}
+@media(prefers-reduced-transparency:reduce){:root:is([data-season="winter"],[data-season="christmas"]) .tabs{background:var(--surface)}}
 </style>
 <style>
 /* Pocket Ledger visual system */
@@ -871,6 +894,16 @@ const OCTOPUS_GUIDE='Octopus is a separate stored-value and mixed everyday spend
 
 const COLOURWAYS={apricot:{name:"Apricot",colour:"#F18A47"},blue:{name:"Blue",colour:"#547BDC"},green:{name:"Jade",colour:"#44A786"},rose:{name:"Rose",colour:"#D97591"}};
 const THEME_MODES=["light","dark","system"];
+const SEASON_MODES=["auto","classic","winter","christmas"];
+const SEASON_NAMES={auto:"Automatic",classic:"Classic",winter:"Winter",christmas:"Christmas"};
+function seasonalEdition(mode,date=new Date()){
+  if(mode==="winter"||mode==="christmas")return mode;
+  if(mode!=="auto")return "classic";
+  const month=date.getMonth()+1,day=date.getDate();
+  if(month===12&&day>=20&&day<=26)return "christmas";
+  if(month===12||month===1||month===2)return "winter";
+  return "classic";
+}
 const SPEND=new Set(["purchase","unknown","adjustment"]);
 const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const MONTHS_LONG=["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -975,7 +1008,7 @@ function adjustmentPayload(a){
 }
 
 function defaults(){return{considerations:[],spendingAdjustments:[],plans:[],dict:{},aliasLinks:[],aliasSuggestions:[],aliasRejected:[],ai:{requests:0,cost:0,lastError:""},
-  customCategories:[],categoryList:null,builtinCategoryMap:null,octopusCategory:undefined,aiResults:{},settings:{considerEnabled:false,receiptScanEnabled:true,budget:600000,dailyBudget:null,currency:"HK$",ai:false,key:"",model:"",deny:true,preferLocal:true,suggestNew:true,palette:"apricot",theme:"light",cycleStart:1,insightLanguage:"en-GB"},seeded:false}}
+  customCategories:[],categoryList:null,builtinCategoryMap:null,octopusCategory:undefined,aiResults:{},settings:{considerEnabled:false,receiptScanEnabled:true,budget:600000,dailyBudget:null,currency:"HK$",ai:false,key:"",model:"",deny:true,preferLocal:true,suggestNew:true,palette:"apricot",theme:"light",season:"auto",cycleStart:1,insightLanguage:"en-GB"},seeded:false}}
 let S=defaults(),storageOK=true,db=null,dbReady=false,bootError="",saveQueue=Promise.resolve();
 function normaliseState(p={}){
   const d=defaults();S={...d,...p,settings:{...d.settings,...(p.settings||{})},ai:{...d.ai,...(p.ai||{})}};
@@ -988,6 +1021,7 @@ function normaliseState(p={}){
   S.settings.dailyBudget=Number.isSafeInteger(S.settings.dailyBudget)&&S.settings.dailyBudget>=0?S.settings.dailyBudget:null;
   S.settings.palette=COLOURWAYS[S.settings.palette]?S.settings.palette:"apricot";
   S.settings.theme=THEME_MODES.includes(S.settings.theme)?S.settings.theme:"light";
+  S.settings.season=SEASON_MODES.includes(S.settings.season)?S.settings.season:"auto";
   S.settings.cycleStart=validCycleStart(S.settings.cycleStart)?S.settings.cycleStart:1;
   S.settings.insightLanguage=Object.hasOwn(INSIGHT_LANGUAGES,S.settings.insightLanguage)?S.settings.insightLanguage:"en-GB";
   S.customCategories=Array.isArray(S.customCategories)?S.customCategories.filter(x=>typeof x==="string"&&x.length>=2&&x.length<=28&&!BASE_CATEGORIES.some(c=>norm(c)===norm(x))).slice(0,32):[];
@@ -1339,7 +1373,10 @@ function applyAppearance(){const s=S.settings,root=document.documentElement;
   root.dataset.colour=COLOURWAYS[s.palette]?s.palette:"apricot";
   root.dataset.mode=THEME_MODES.includes(s.theme)?s.theme:"light";
   const dark=root.dataset.mode==="dark"||(root.dataset.mode==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",dark?"#171819":"#FFFFFF");
+  root.dataset.season=seasonalEdition(s.season);
+  root.dataset.seasonTone=dark?"dark":"light";
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",getComputedStyle(root).getPropertyValue("--bg").trim()||(dark?"#171819":"#FFFFFF"));
+  const label=document.getElementById("season-current");if(label)label.textContent=SEASON_NAMES[root.dataset.season];
 }
 
 /* Classification: local dictionary first, AI only for unseen labels */
@@ -1856,7 +1893,7 @@ function settingsHome(){const s=S.settings;
     ${settingsRow('learned','Learned names',Object.keys(S.dict).length+' remembered names',prefsIcon('<path d="M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h5"/>'))}
   </div><div class="settings-group-label">Preferences</div><div class="settings-group">
     ${settingsRow('features','Optional features',[s.considerEnabled?'Consider':null,s.receiptScanEnabled?'Scan receipt':null].filter(Boolean).join(' · ')||'Off',prefsIcon('<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>'))}
-    ${settingsRow('appearance','Appearance',COLOURWAYS[s.palette].name+' · '+s.theme[0].toUpperCase()+s.theme.slice(1),prefsIcon('<circle cx="12" cy="12" r="8"/><path d="M12 4v16"/>'))}
+    ${settingsRow('appearance','Appearance',(seasonalEdition(s.season)==='classic'?COLOURWAYS[s.palette].name:SEASON_NAMES[seasonalEdition(s.season)])+' · '+s.theme[0].toUpperCase()+s.theme.slice(1),prefsIcon('<circle cx="12" cy="12" r="8"/><path d="M12 4v16"/>'))}
     ${settingsRow('intelligence','AI & insights',(aiReady()?'Connected':'Not connected')+' · '+INSIGHT_LANGUAGES[s.insightLanguage].label,prefsIcon('<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"/>'))}
   </div><div class="settings-group-label">Storage</div><div class="settings-group">
     ${settingsRow('data','Data & backup',storageOK?'Stored on this device':'Storage error',prefsIcon('<path d="M4 7h16v13H4zM3 4h18v3H3zm6 7h6"/>'))}
@@ -1873,10 +1910,12 @@ function viewPrefs(){const s=S.settings;
   let content='';
   if(prefsPage==='features')content=`<section class="sec"><h3><span>Consider</span>${sw('p-consider','considerEnabled','Enable Consider')}</h3><p class="note">Check the impact of a possible purchase and give yourself time to decide. Turning this off hides Consider without deleting its records or changing your expenses.</p>${s.considerEnabled?`<p class="note">Tap + to add an expense. Swipe up from + to consider a purchase, or press and hold for both options. Your Consider tab replaces Review; Review is available in Receipt.</p><button type="button" class="link ink" data-act="consider-open">Open Consider list</button>`:""}</section><section class="sec"><h3><span>Scan receipt</span>${sw('p-receipt-scan','receiptScanEnabled','Enable receipt scanning')}</h3><p class="note">Read a receipt photo with your selected AI model. Turning this off hides the input mode without changing saved expenses.</p></section>`;
   else if(prefsPage==='appearance')content=`<section class="sec appearance-section"><h3><span>Colour &amp; theme</span></h3>
-    <p class="note">Choose your accent colour and display mode.</p>
+    <p class="note">Choose your everyday accent colour and display mode. Seasonal editions temporarily use their own palette.</p>
     <div class="palette-grid" role="group" aria-label="Accent colour">${Object.entries(COLOURWAYS).map(([id,p])=>`<button type="button" class="palette-choice" data-act="palette" data-v="${id}" aria-pressed="${s.palette===id}"><span class="palette-dot" style="background:${p.colour}"></span><span>${p.name}</span>${s.palette===id?`<span class="palette-tick" aria-hidden="true">✓</span>`:""}</button>`).join("")}</div>
     <div class="theme-choice" role="group" aria-label="Display theme">${THEME_MODES.map(m=>`<button type="button" data-act="theme" data-v="${m}" aria-pressed="${s.theme===m}">${m[0].toUpperCase()+m.slice(1)}</button>`).join("")}</div>
-  </section>`;
+  </section><section class="sec"><h3><span>Seasonal editions</span></h3><p class="note">Now showing: <strong id="season-current">${SEASON_NAMES[seasonalEdition(s.season)]}</strong></p>
+    <div class="season-options" role="group" aria-label="Seasonal edition">${SEASON_MODES.map(id=>`<button type="button" class="season-choice" data-act="season" data-v="${id}" aria-pressed="${s.season===id}"><span class="season-swatch ${id}" aria-hidden="true"></span><span><strong>${SEASON_NAMES[id]}</strong><small>${{auto:"By date",classic:"Everyday colours",winter:"Dec to Feb",christmas:"20 to 26 Dec"}[id]}</small></span></button>`).join("")}</div>
+    <p class="note">Automatic uses your device’s local date. Manual selections stay active until you change them.</p></section>`;
   else if(prefsPage==='budget')content=`<section class="sec"><h3><span>Everyday budget target</span></h3><p class="note">A flexible monthly reference, not a spending limit. Set 0 to turn it off. Only plans with a separately allocated budget are excluded.</p>
     <div class="two">
       <label class="fld amt"><span>Per financial month</span><input class="in sm" id="p-budget" data-num="budget" value="${plain(s.budget)}" inputmode="decimal"><span class="sm" aria-hidden="true">${cur()}</span></label>
@@ -3055,6 +3094,7 @@ const ACT={
   setcat:async el=>{const e=await getEntry(el.dataset.id);if(!e)return;try{const n=await setCategory(e,el.dataset.cat);await refreshView();toast(`${e.name}: ${el.dataset.cat}.${n?` Applied to ${n} more.`:""}`)}catch(err){toast("Could not save category: "+err.message)}},
   palette:el=>{S.settings.palette=el.dataset.v;applyAppearance();persist();render()},
   theme:el=>{S.settings.theme=el.dataset.v;applyAppearance();persist();render()},
+  season:el=>{if(!SEASON_MODES.includes(el.dataset.v))return;S.settings.season=el.dataset.v;applyAppearance();persist();render()},
   "add-category":async()=>{const result=addCategory(categoryDraft,categoryConfirm===categoryDraft);
     if(result.similar){categoryConfirm=categoryDraft;categoryFeedback=`Similar to ${result.similar.join(", ")}. Use the existing category, or add anyway.`;render();return}
     if(result.error){categoryConfirm="";categoryFeedback=result.error;render();return}
@@ -3416,9 +3456,9 @@ function scheduleDailyControlClock(){
   clearTimeout(dailyControlClock);
   if(!dbReady)return;
   const next=new Date();next.setHours(24,0,0,100);
-  dailyControlClock=setTimeout(()=>{refreshDailyControlDate();scheduleDailyControlClock()},Math.max(100,next.getTime()-Date.now()));
+  dailyControlClock=setTimeout(()=>{applyAppearance();refreshDailyControlDate();scheduleDailyControlClock()},Math.max(100,next.getTime()-Date.now()));
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&dbReady){refreshDailyControlDate();scheduleDailyControlClock();if(view==="consider"&&!sheet&&!considerDialog&&!loading)render();else syncDecisionTab()}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&dbReady){applyAppearance();refreshDailyControlDate();scheduleDailyControlClock();if(view==="consider"&&!sheet&&!considerDialog&&!loading)render();else syncDecisionTab()}});
 // Open the database before showing or changing records; never display a false zero balance.
 bootstrap();
 if(!framed&&/^(https:|http:\/\/localhost)/.test(location.href)){const l=document.createElement("link");l.rel="manifest";l.href="manifest.webmanifest";document.head.appendChild(l);
